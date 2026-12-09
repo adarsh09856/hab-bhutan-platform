@@ -1062,7 +1062,7 @@ function AdminSettingsContent() {
                         ?.replace(/\{\{applicantName\}\}/g, 'Tshering Dema')
                         ?.replace(/\{\{regNumber\}\}/g, 'HAB-2026-THA-042')
                         ?.replace(/\{\{rejectionReason\}\}/g, 'Incomplete citizenship verification document')
-                        ?.replace(/\{\{activationUrl\}\}/g, 'https://hab.org.bt/auth/reset-password?token=act_9824fae10')}
+                        ?.replace(/\{\{activationUrl\}\}/g, 'https://hab.touratbhutan.info/auth/reset-password?token=act_9824fae10')}
                     </div>
                   </div>
                 </div>
