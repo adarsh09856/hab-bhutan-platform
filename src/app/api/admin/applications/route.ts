@@ -14,6 +14,33 @@ import {
 
 export const dynamic = 'force-dynamic';
 
+const CANONICAL_HAB_ORIGIN = 'https://hab.touratbhutan.info';
+
+function getCanonicalHabOrigin() {
+  const configuredUrl = process.env.NEXT_PUBLIC_APP_URL;
+  if (configuredUrl) {
+    try {
+      const configured = new URL(configuredUrl);
+      if (
+        configured.protocol === 'https:' &&
+        configured.hostname.toLowerCase() === 'hab.touratbhutan.info' &&
+        !configured.port
+      ) {
+        return configured.origin;
+      }
+    } catch {
+      // Fall back to HAB's canonical public origin for malformed/internal URLs.
+    }
+  }
+  return CANONICAL_HAB_ORIGIN;
+}
+
+function buildMemberActivationUrl(token: string) {
+  const url = new URL('/auth/reset-password', getCanonicalHabOrigin());
+  url.searchParams.set('token', token);
+  return url.toString();
+}
+
 export async function GET(req: NextRequest) {
   try {
     await requirePermission(req, 'applications:view');
@@ -421,11 +448,12 @@ export async function PATCH(req: NextRequest) {
         },
       });
 
+      const activationLink = buildMemberActivationUrl(result.activationToken);
       const emailResult = await sendMembershipStatusEmail({
         application: result.updatedApp,
         status: 'APPROVED',
         regNumber: result.newMember.regNumber,
-        activationUrl: `${req.nextUrl.origin}/auth/reset-password?token=${result.activationToken}`,
+        activationUrl: activationLink,
       });
 
       return NextResponse.json({
@@ -436,14 +464,14 @@ export async function PATCH(req: NextRequest) {
         activation: {
           email: result.user.email,
           activationToken: result.activationToken,
-          activationLink: `/auth/reset-password?token=${result.activationToken}`,
+          activationLink,
           validDays: 7,
         },
         tempCredentials: {
           email: result.user.email,
           temporaryPassword: result.tempPassword,
           activationToken: result.activationToken,
-          activationLink: `/auth/reset-password?token=${result.activationToken}`,
+          activationLink,
         },
         emailDelivery: emailResult,
       });

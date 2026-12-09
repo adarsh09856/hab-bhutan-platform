@@ -42,21 +42,32 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json();
   const { name, craftKey, priceUSD, priceBTN, stock, description, dimensions, materials, imageUrl } = body;
+  const selectedCraftKey = typeof craftKey === 'string' ? craftKey.trim() : '';
 
-  if (!name?.trim() || !craftKey || !priceUSD || !description?.trim()) {
+  if (!name?.trim() || !selectedCraftKey || !priceUSD || !description?.trim()) {
     return NextResponse.json({ error: 'Name, craft category, price, and description are required' }, { status: 400 });
   }
 
-  // Generate unique product code
-  const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-  const code = `HAB-${craftKey.slice(0, 3).toUpperCase()}-${randomSuffix}`;
-
   try {
+    // Product.craftKey is a foreign key to Craft.key. Resolve against the live
+    // catalogue and never create or seed a Craft as a side effect of submission.
+    const craft = await prisma.craft.findFirst({
+      where: { key: selectedCraftKey, isActive: true },
+      select: { key: true },
+    });
+    if (!craft) {
+      return NextResponse.json({ error: 'Choose an active craft tradition from the catalogue.' }, { status: 400 });
+    }
+
+    // Generate unique product code
+    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+    const code = `HAB-${selectedCraftKey.slice(0, 3).toUpperCase()}-${randomSuffix}`;
+
     const product = await prisma.product.create({
       data: {
         code,
         name: name.trim(),
-        craftKey,
+        craftKey: craft.key,
         makerMemberId: dbUser.memberProfile.id,
         region: dbUser.memberProfile.dzongkhag || 'Thimphu',
         priceUSD: Number(priceUSD),
@@ -80,6 +91,9 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, product }, { status: 201 });
   } catch (err: any) {
+    if (err?.code === 'P2003') {
+      return NextResponse.json({ error: 'The selected craft is no longer available. Refresh the craft list and try again.' }, { status: 409 });
+    }
     return NextResponse.json({ error: err.message || 'Product submission failed' }, { status: 500 });
   }
 }

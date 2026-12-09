@@ -8,6 +8,18 @@ import SectionEditBadge from '@/components/public/SectionEditBadge';
 import { isConfirmedPublicPersonName } from '@/lib/public-person-name';
 import UniversalLiveSectionEditor, { SectionType } from '@/components/public/UniversalLiveSectionEditor';
 
+type PublicPerson = { role: string; name: string; note: string; photo?: string; bio?: string };
+
+function personWriteup(person: PublicPerson) {
+  const note = person.note?.trim() || '';
+  const bio = person.bio?.trim() || '';
+  const source = bio || note;
+  const words = source.split(/\s+/).filter(Boolean);
+  const combined = words.length < 20 && note && bio ? `${note} ${bio}` : source;
+  const boundedWords = combined.split(/\s+/).filter(Boolean);
+  return boundedWords.length > 50 ? `${boundedWords.slice(0, 50).join(' ')}…` : combined;
+}
+
 
 export default function AboutPage() {
   const [siteSettings, setSiteSettings] = useState<any>(null);
@@ -361,22 +373,21 @@ export default function AboutPage() {
         <p className="footnote" style={{ marginTop: '-16px', marginBottom: '24px' }}>
           <Link href="/board-of-trustees">View the Board of Trustees page →</Link>
         </p>
-        {boardList.length > 0 ? <div className="grid grid--people">
+        {boardList.length > 0 ? <div className="grid grid--people about-leadership-grid">
           {boardList.map((b, idx) => (
-            <article key={idx} className="card">
-              <figure className="frame frame--square about-profile-portrait">
+            <article key={idx} className="card about-leader-card">
+              <div className="card__body about-leader-card__copy">
+                <p className="eyebrow eyebrow--accent eyebrow--sm">{b.role}</p>
+                <h3 className="card__title">{b.name}</h3>
+                {personWriteup(b) && <p className="card__text about-leader-card__writeup">{personWriteup(b)}</p>}
+              </div>
+              <figure className="about-profile-photo">
                 {b.photo ? <img
                   src={b.photo}
                   alt={b.name}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  loading="lazy"
                 /> : <div className="about-profile-portrait__fallback flex h-full items-center justify-center bg-stone-100 text-3xl text-stone-600" aria-label="Portrait not supplied">{b.name.split(/\s+/).map(part => part[0]).join('').slice(0, 2)}</div>}
               </figure>
-              <div className="card__body">
-                <p className="eyebrow eyebrow--accent eyebrow--sm">{b.role}</p>
-                <h3 className="card__title">{b.name}</h3>
-                <p className="card__meta">{b.note}</p>
-                {b.bio && <p className="card__text">{b.bio}</p>}
-              </div>
             </article>
           ))}
         </div> : <p className="footnote" role="status">Trustee names and portraits will be published after they are confirmed by HAB.</p>}
@@ -399,23 +410,22 @@ export default function AboutPage() {
         <p className="eyebrow eyebrow--accent">Secretariat</p>
 
         <h2 className="display display--sub" style={{ marginBottom: '28px' }}>Our team</h2>
-        {teamList.length > 0 ? <div className="grid grid--team">
+        {teamList.length > 0 ? <div className="grid grid--team about-leadership-grid">
           {teamList.map((t, idx) => (
-            <div key={idx} className="teamrow">
-              <div className="teamrow__avatar about-profile-portrait">
+            <article key={idx} className="teamrow about-leader-card about-secretariat-card">
+              <div className="about-leader-card__copy">
+                <p className="eyebrow eyebrow--accent eyebrow--sm">{t.role}</p>
+                <p className="teamrow__name">{t.name}</p>
+                {personWriteup(t) && <p className="card__text about-leader-card__writeup">{personWriteup(t)}</p>}
+              </div>
+              <figure className="about-profile-photo">
                 {t.photo ? <img
                   src={t.photo}
                   alt={t.name}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  loading="lazy"
                 /> : <span aria-label="Portrait not supplied">{t.name.split(/\s+/).map(part => part[0]).join('').slice(0, 2)}</span>}
-              </div>
-              <div>
-                <p className="eyebrow eyebrow--accent eyebrow--sm">{t.role}</p>
-                <p className="teamrow__name">{t.name}</p>
-                <p className="card__meta">{t.note}</p>
-                {t.bio && <p className="card__text">{t.bio}</p>}
-              </div>
-            </div>
+              </figure>
+            </article>
           ))}
         </div> : <p className="footnote" role="status">Names and portraits to be supplied by the Secretariat. For assistance, contact <a href="mailto:officehab@gmail.com">officehab@gmail.com</a>.</p>}
         {teamList.length > 0 && <p className="footnote">Names and portfolios accredited by the Secretariat.</p>}

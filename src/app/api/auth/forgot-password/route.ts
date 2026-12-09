@@ -8,6 +8,31 @@ import { sendEmail } from '@/lib/email-service';
 
 export const dynamic = 'force-dynamic';
 
+const CANONICAL_HAB_ORIGIN = 'https://hab.touratbhutan.info';
+
+function buildPasswordResetUrl(token: string) {
+  const configuredUrl = process.env.NEXT_PUBLIC_APP_URL;
+  let origin = CANONICAL_HAB_ORIGIN;
+  if (configuredUrl) {
+    try {
+      const configured = new URL(configuredUrl);
+      if (
+        configured.protocol === 'https:' &&
+        configured.hostname.toLowerCase() === 'hab.touratbhutan.info' &&
+        !configured.port
+      ) {
+        origin = configured.origin;
+      }
+    } catch {
+      // Ignore malformed/internal values and use HAB's canonical public origin.
+    }
+  }
+
+  const url = new URL('/auth/reset-password', origin);
+  url.searchParams.set('token', token);
+  return url.toString();
+}
+
 export async function POST(req: NextRequest) {
   try {
     const ip = getClientIp(req);
@@ -61,13 +86,11 @@ export async function POST(req: NextRequest) {
         entityId: user.id,
         details: { expiryMinutes: 60 },
       });
-      const siteUrl = process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin;
-      const resetUrl = new URL('/auth/reset-password', siteUrl);
-      resetUrl.searchParams.set('token', rawToken);
+      const resetUrl = buildPasswordResetUrl(rawToken);
       await sendEmail({
         to: user.email,
         subject: 'Reset your HAB password',
-        body: `Use this link to choose a new password: ${resetUrl.href}\n\nThe link expires in one hour. If you did not request a password reset, you can ignore this email.`,
+        body: `Use this link to choose a new password: ${resetUrl}\n\nThe link expires in one hour. If you did not request a password reset, you can ignore this email.`,
         templateKey: 'password_reset', auditEntityType: 'User', auditEntityId: user.id,
       }).catch(() => {});
     }
@@ -78,7 +101,7 @@ export async function POST(req: NextRequest) {
       message: 'If this email belongs to an active account, you will receive a password reset link. If it does not arrive, contact HAB.',
       // Expose resetToken for automated test suite when running in development/test
       ...(process.env.NODE_ENV !== 'production' || process.env.ENABLE_TEST_TOKENS === 'true'
-        ? { testToken: rawToken }
+        ? { testToken: rawToken, ...(rawToken ? { testResetUrl: buildPasswordResetUrl(rawToken) } : {}) }
         : {}),
     });
   } catch (err: any) {

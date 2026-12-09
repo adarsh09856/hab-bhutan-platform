@@ -150,6 +150,13 @@ export default function NewsListing({ category }: { category?: NewsNoticeCategor
                           fill
                           sizes="(max-width: 768px) 100vw, 260px"
                           style={{ objectFit: 'cover' }}
+                          onError={(event) => {
+                            const image = event.currentTarget;
+                            const fallback = '/assets/photos/image-unavailable.svg';
+                            if (image.dataset.habFallback === 'true') return;
+                            image.dataset.habFallback = 'true';
+                            image.src = fallback;
+                          }}
                         />
                       </figure>
                     </Link>

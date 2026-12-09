@@ -1398,6 +1398,12 @@ await runTest('Phase 2: Single-use, time-limited forgot & reset password lifecyc
   const dbUserAfterForgot = await prisma.user.findUnique({ where: { id: testUser.id } });
   assert.ok(dbUserAfterForgot.resetTokenHash, 'resetTokenHash must be set');
   assert.ok(dbUserAfterForgot.resetTokenExpiry > new Date(), 'resetTokenExpiry must be in future');
+  const forgotData = await forgotRes.json();
+  assert.ok(forgotData.testToken, 'Development test response must expose the generated reset token');
+  const resetEmailUrl = new URL(forgotData.testResetUrl);
+  assert.equal(resetEmailUrl.origin, 'https://hab.touratbhutan.info', 'Forgot-password email link must use HAB canonical HTTPS origin');
+  assert.equal(resetEmailUrl.pathname, '/auth/reset-password');
+  assert.equal(resetEmailUrl.searchParams.get('token'), forgotData.testToken);
 
   // 2. Anti-enumeration: Non-existent email still returns 200
   const nonExistentForgotRes = await fetch('http://localhost:3000/api/auth/forgot-password', {
@@ -1837,7 +1843,10 @@ await runTest('Phase 4: Member application approval provisions secure onboarding
   assert.ok(approveData.activation, 'Approval response must include activation payload');
   assert.ok(approveData.activation.activationToken, 'activationToken must be present');
   assert.equal(approveData.activation.activationToken.length, 64, 'activationToken must be 32 bytes (64 hex chars)');
-  assert.ok(approveData.activation.activationLink.includes('/auth/reset-password?token='), 'Activation link must route to secure password setup');
+  const activationUrl = new URL(approveData.activation.activationLink);
+  assert.equal(activationUrl.origin, 'https://hab.touratbhutan.info', 'Approval activation link must use HAB canonical HTTPS origin');
+  assert.equal(activationUrl.pathname, '/auth/reset-password', 'Activation link must route to secure password setup');
+  assert.equal(activationUrl.searchParams.get('token'), approveData.activation.activationToken);
 
   // Verify AuditLog contains zero plaintext passwords
   const auditLogs = await prisma.auditLog.findMany({

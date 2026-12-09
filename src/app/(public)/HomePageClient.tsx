@@ -545,9 +545,9 @@ export default function HomePageClient({
   const handleMemberSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (memberSearchTerm.trim()) {
-      router.push(`/search?q=${encodeURIComponent(memberSearchTerm.trim())}`);
+      router.push(`/traders?q=${encodeURIComponent(memberSearchTerm.trim())}`);
     } else {
-      router.push('/search');
+      router.push('/traders');
     }
   };
 
@@ -629,7 +629,7 @@ export default function HomePageClient({
             <Link className="btn btn--outline" href={siteSettings.heroCtaSecondaryLink || '/shop'}>
               {isDz ? 'ལག་བཟོ་ཚོང་ཉོ →' : siteSettings.heroCtaSecondaryText}
             </Link>
-            <Link className="font-semibold text-[#8B2E24] hover:underline px-2 text-sm sm:text-base cursor-pointer" href="/search">
+            <Link className="font-semibold text-[#8B2E24] hover:underline px-2 text-sm sm:text-base cursor-pointer" href="/traders">
               {isDz ? 'ཚོང་པ་འཚོལ' : 'Find a trader'}
             </Link>
           </div>

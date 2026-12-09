@@ -4,32 +4,20 @@ export const dynamic = 'force-dynamic';
 
 import React, { useState, useEffect } from 'react';
 
-const CRAFT_OPTIONS = [
-  { key: 'thag-zo', name: 'Thag-zo (Weaving)' },
-  { key: 'tsharo-zo', name: 'Tsharo-zo (Cane & Bamboo)' },
-  { key: 'shing-zo', name: 'Shing-zo (Carpentry & Woodwork)' },
-  { key: 'par-zo', name: 'Par-zo (Woodcarving & Relief)' },
-  { key: 'lha-zo', name: 'Lha-zo (Painting & Thangka)' },
-  { key: 'jim-zo', name: 'Jim-zo (Sculpture & Clay)' },
-  { key: 'lug-zo', name: 'Lug-zo (Bronze & Metal Casting)' },
-  { key: 'shag-zo', name: 'Shag-zo (Woodturning)' },
-  { key: 'gar-zo', name: 'Gar-zo (Blacksmithing & Blades)' },
-  { key: 'troe-zo', name: 'Troe-zo (Silver & Gold Filigree)' },
-  { key: 'tshe-zo', name: 'Tshe-zo (Tailoring & Embroidery)' },
-  { key: 'do-zo', name: 'Do-zo (Traditional Masonry)' },
-  { key: 'de-zo', name: 'De-zo (Papermaking / Desho)' },
-];
+type CraftOption = { key: string; name: string; english: string };
 
 export default function MyProductsPage() {
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [craftOptions, setCraftOptions] = useState<CraftOption[]>([]);
+  const [craftOptionsLoading, setCraftOptionsLoading] = useState(true);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const [form, setForm] = useState({
     name: '',
-    craftKey: 'thag-zo',
+    craftKey: '',
     priceUSD: '',
     stock: '1',
     description: '',
@@ -53,6 +41,16 @@ export default function MyProductsPage() {
 
   useEffect(() => {
     loadProducts();
+    fetch('/api/crafts')
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Craft catalogue unavailable.');
+        const data = await response.json();
+        const options = Array.isArray(data.crafts) ? data.crafts as CraftOption[] : [];
+        setCraftOptions(options);
+        setForm((current) => ({ ...current, craftKey: current.craftKey || options[0]?.key || '' }));
+      })
+      .catch(() => setFeedback({ type: 'error', text: 'Craft traditions could not be loaded. Please refresh and try again.' }))
+      .finally(() => setCraftOptionsLoading(false));
   }, []);
 
   const handleCreateProduct = async (e: React.FormEvent) => {
@@ -73,7 +71,7 @@ export default function MyProductsPage() {
         setShowModal(false);
         setForm({
           name: '',
-          craftKey: 'thag-zo',
+          craftKey: craftOptions[0]?.key || '',
           priceUSD: '',
           stock: '1',
           description: '',
@@ -260,16 +258,20 @@ export default function MyProductsPage() {
                     Craft Tradition (Zorig Chusum) *
                   </label>
                   <select
+                    required
+                    disabled={craftOptionsLoading || craftOptions.length === 0}
                     value={form.craftKey}
                     onChange={(e) => setForm({ ...form, craftKey: e.target.value })}
                     className="w-full px-3.5 py-2 rounded-[8px] border border-[#D5CBBF] text-xs sm:text-sm focus:outline-none focus:border-[#8B2E24] bg-white"
                   >
-                    {CRAFT_OPTIONS.map((c) => (
+                    {craftOptions.map((c) => (
                       <option key={c.key} value={c.key}>
-                        {c.name}
+                        {c.name} — {c.english}
                       </option>
                     ))}
                   </select>
+                  {craftOptionsLoading && <span className="mt-1 block text-[10.5px] text-[#8C7A6B]">Loading traditions…</span>}
+                  {!craftOptionsLoading && craftOptions.length === 0 && <span className="mt-1 block text-[10.5px] text-[#8B2E24]">No active craft traditions are available.</span>}
                 </div>
 
                 <div>
@@ -347,7 +349,7 @@ export default function MyProductsPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || craftOptionsLoading || craftOptions.length === 0}
                   className="bg-[#8B2E24] hover:bg-[#A3382D] text-white px-5 py-2 rounded-[8px] text-xs font-semibold transition-colors disabled:opacity-50"
                 >
                   {submitting ? 'Submitting...' : 'Submit Craft for Review'}
