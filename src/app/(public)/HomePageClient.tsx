@@ -448,7 +448,9 @@ export default function HomePageClient({
             ...p,
             kind: initialSettings.publicationCategoryOverrides?.[index]?.text || p.kind || 'Publication',
             meta: p.metaDetails || p.meta || '',
-            file_url: initialSettings.publicationCategoryOverrides?.[index]?.href || p.fileUrl || p.file_url || '',
+            // The link belongs to this publication record. Positional quick-edit
+            // overrides can otherwise send every card to the same featured PDF.
+            file_url: p.fileUrl || p.file_url || '',
           }));
           setPublications(mapped);
           setPublicationsState('ready');
@@ -543,9 +545,9 @@ export default function HomePageClient({
   const handleMemberSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (memberSearchTerm.trim()) {
-      router.push(`/outlets?directory=1&q=${encodeURIComponent(memberSearchTerm.trim())}`);
+      router.push(`/search?q=${encodeURIComponent(memberSearchTerm.trim())}`);
     } else {
-      router.push('/outlets?directory=1');
+      router.push('/search');
     }
   };
 
@@ -627,7 +629,7 @@ export default function HomePageClient({
             <Link className="btn btn--outline" href={siteSettings.heroCtaSecondaryLink || '/shop'}>
               {isDz ? 'ལག་བཟོ་ཚོང་ཉོ →' : siteSettings.heroCtaSecondaryText}
             </Link>
-            <Link className="font-semibold text-[#8B2E24] hover:underline px-2 text-sm sm:text-base cursor-pointer" href="/outlets?directory=1">
+            <Link className="font-semibold text-[#8B2E24] hover:underline px-2 text-sm sm:text-base cursor-pointer" href="/search">
               {isDz ? 'ཚོང་པ་འཚོལ' : 'Find a trader'}
             </Link>
           </div>
