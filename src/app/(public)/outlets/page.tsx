@@ -4,7 +4,7 @@ import { outletImages, clusterImages } from '@/lib/reference-images';
 import { cleanOutletGalleryMarker, displayOutletGallery, hasOutletGalleryMarker, readOutletGallery } from '@/lib/outlet-gallery';
 import OutletsBrowser from '@/components/public/OutletsBrowser';
 import SectionEditBadge from '@/components/public/SectionEditBadge';
-import { bhutanDayStartUtc } from '@/lib/trader-expiry';
+import { getPublicTraderSearchData } from '@/lib/public-traders';
 
 export const dynamic = 'force-dynamic';
 
@@ -95,55 +95,11 @@ async function getOutletsData() {
   }
 }
 
-async function getTraderSearchData(query: string) {
-  try {
-    const rows = await prisma.traderRecord.findMany({
-      where: { isVisible: true, expiresAt: { gte: bhutanDayStartUtc() } },
-      select: {
-        id: true,
-        slug: true,
-        shopName: true,
-        dzongkhag: true,
-        town: true,
-        address: true,
-        shortDescription: true,
-        description: true,
-        craftKeys: true,
-        productTypes: true,
-        bannerUrl: true,
-      },
-      orderBy: [{ sortOrder: 'asc' }, { shopName: 'asc' }],
-    });
-    const needle = query.trim().toLowerCase();
-    const strings = (value: unknown): string[] => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
-    const matches = rows.filter((row) => !needle || [
-      row.shopName, row.dzongkhag, row.town, row.address, row.shortDescription, row.description,
-      ...strings(row.craftKeys), ...strings(row.productTypes),
-    ].some((value) => String(value || '').toLowerCase().includes(needle)));
-    return {
-      traders: matches.map((row) => ({
-        id: row.id,
-        slug: row.slug,
-        shopName: row.shopName,
-        dzongkhag: row.dzongkhag,
-        town: row.town,
-        shortDescription: row.shortDescription,
-        craftKeys: strings(row.craftKeys),
-        productTypes: strings(row.productTypes),
-        bannerUrl: row.bannerUrl,
-      })),
-      tradersUnavailable: false,
-    };
-  } catch {
-    return { traders: [], tradersUnavailable: true };
-  }
-}
-
 export default async function OutletsPage({ searchParams }: { searchParams: Promise<{ q?: string; directory?: string }> }) {
   const { q = '', directory = '' } = await searchParams;
   const [{ outlets, clusters, unavailable }, traderData] = await Promise.all([
     getOutletsData(),
-    directory === '1' ? getTraderSearchData(q) : Promise.resolve({ traders: [], tradersUnavailable: false }),
+    directory === '1' ? getPublicTraderSearchData(q) : Promise.resolve({ traders: [], tradersUnavailable: false }),
   ]);
   return (
     <div className="relative">

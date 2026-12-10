@@ -20,9 +20,10 @@ interface OutletsBrowserProps {
   unavailable?: boolean;
   initialQuery?: string;
   searchResultsOnly?: boolean;
+  directoryMode?: 'combined' | 'traders';
 }
 
-export default function OutletsBrowser({ initialOutlets, initialTraders = [], tradersUnavailable = false, clusters, unavailable = false, initialQuery = '', searchResultsOnly = false }: OutletsBrowserProps) {
+export default function OutletsBrowser({ initialOutlets, initialTraders = [], tradersUnavailable = false, clusters, unavailable = false, initialQuery = '', searchResultsOnly = false, directoryMode = 'combined' }: OutletsBrowserProps) {
   const { language, t } = useLanguage();
   const isDz = language === 'dz';
   const outletText = (outlet: OutletData, key: 'name' | 'place' | 'note' | 'description' | 'hours' | 'stalls' | 'payment') => resolveOutletText(outlet, language, key);
@@ -72,20 +73,28 @@ export default function OutletsBrowser({ initialOutlets, initialTraders = [], tr
   const visibleOutlets = showAllOutlets ? filteredOutlets : filteredOutlets.slice(0, 3);
 
   if (searchResultsOnly) {
+    const tradersOnly = directoryMode === 'traders';
     return (
       <main id="main">
-        <section className="section" data-hab-section="outlet-search">
-          <p className="crumbs"><Link href="/">{t('nav.home', 'Home')}</Link> / {isDz ? 'ཚོང་ཁང་' : 'Outlets'}</p>
+        <section className="section" data-hab-section={tradersOnly ? 'trader-directory' : 'outlet-search'}>
+          <p className="crumbs"><Link href="/">{t('nav.home', 'Home')}</Link> / {tradersOnly ? 'Trader directory' : isDz ? 'ཚོང་ཁང་' : 'Outlets'}</p>
           <div className="section__head">
             <div>
-              <h1 className="display display--page">{isDz ? 'HAB གི་ཚོང་ཁང' : 'HAB outlets & traders'}</h1>
+              <p className="eyebrow eyebrow--accent">{tradersOnly ? 'Find a shop' : 'HAB directory'}</p>
+              <h1 className="display display--page">{tradersOnly ? 'Accredited traders' : isDz ? 'HAB གི་ཚོང་ཁང' : 'HAB outlets & traders'}</h1>
+              {tradersOnly && <p className="section__lede">Search current HAB-accredited traders by shop, craft, product, or dzongkhag.</p>}
               {searchQuery.trim() && <p className="section__lede">{isDz ? 'འཚོལ་ཞིབ་གྲུབ་འབྲས' : 'Results matching'} “{searchQuery.trim()}”</p>}
             </div>
           </div>
-          {unavailable && !initialTraders.length ? <p role="alert">The outlet directory is temporarily unavailable. Please try again shortly.</p> : filteredOutlets.length || initialTraders.length ? (
+          {tradersOnly && <form action="/traders" method="get" className="filterbar" role="search" style={{ marginBottom: 20 }}>
+            <label className="visually-hidden" htmlFor="traderDirectorySearch">Search traders</label>
+            <input className="input" id="traderDirectorySearch" name="q" type="search" defaultValue={initialQuery} placeholder="Search shop, trader, craft, product, or dzongkhag" />
+            <button className="btn btn--accent" type="submit">Search</button>
+          </form>}
+          {(tradersOnly ? tradersUnavailable : unavailable && !initialTraders.length) ? <p role="alert">The trader directory is temporarily unavailable. Please try again shortly.</p> : filteredOutlets.length || initialTraders.length ? (
             <>
               {unavailable && <p role="alert" className="mb-4">The outlet directory is temporarily unavailable. Showing accredited trader matches only.</p>}
-              <p className="footnote" style={{ marginBottom: 18 }}>{filteredOutlets.length} {isDz ? 'ཚོང་ཁང་ཐོ་བཀོད།' : filteredOutlets.length === 1 ? 'outlet' : 'outlets'} · {initialTraders.length} {initialTraders.length === 1 ? 'accredited trader' : 'accredited traders'} found</p>
+              <p className="footnote" style={{ marginBottom: 18 }}>{tradersOnly ? `${initialTraders.length} accredited ${initialTraders.length === 1 ? 'trader' : 'traders'} found` : `${filteredOutlets.length} ${isDz ? 'ཚོང་ཁང་ཐོ་བཀོད།' : filteredOutlets.length === 1 ? 'outlet' : 'outlets'} · ${initialTraders.length} ${initialTraders.length === 1 ? 'accredited trader' : 'accredited traders'} found`}</p>
               <div className="grid grid--3">
                 {filteredOutlets.map((outlet: any) => (
                   <article key={outlet.key} data-hab-record-key={`outlet:${outlet.id || outlet.key}`} className="card outlet hover:shadow-md transition-shadow">
@@ -121,7 +130,7 @@ export default function OutletsBrowser({ initialOutlets, initialTraders = [], tr
                 ))}
               </div>
             </>
-          ) : <div className="card" role="status" style={{ padding: 28 }}>{tradersUnavailable ? 'Accredited trader listings are temporarily unavailable.' : searchQuery.trim() ? `No outlets or accredited traders match “${searchQuery.trim()}”.` : 'No outlets or accredited traders have been listed yet.'}</div>}
+          ) : <div className="card" role="status" style={{ padding: 28 }}>{tradersOnly ? (searchQuery.trim() ? `No accredited traders match “${searchQuery.trim()}”.` : 'No public trader listings are available yet.') : tradersUnavailable ? 'Accredited trader listings are temporarily unavailable.' : searchQuery.trim() ? `No outlets or accredited traders match “${searchQuery.trim()}”.` : 'No outlets or accredited traders have been listed yet.'}</div>}
           {tradersUnavailable && (filteredOutlets.length > 0 || initialTraders.length > 0) && <p role="status" className="footnote" style={{ marginTop: 18 }}>Accredited trader listings are temporarily unavailable.</p>}
         </section>
       </main>

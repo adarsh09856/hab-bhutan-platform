@@ -545,9 +545,9 @@ export default function HomePageClient({
   const handleMemberSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const query = memberSearchTerm.trim();
-    const params = new URLSearchParams({ directory: '1' });
+    const params = new URLSearchParams();
     if (query) params.set('q', query);
-    router.push(`/outlets?${params.toString()}`);
+    router.push(query ? `/traders?${params.toString()}` : '/traders');
   };
 
   const handleMoveSection = async (sectionId: string, direction: 'up' | 'down') => {
