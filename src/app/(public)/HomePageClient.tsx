@@ -542,31 +542,12 @@ export default function HomePageClient({
     return () => window.clearInterval(timer);
   }, [allOutletsPool, punakhaOutlet?.key]);
 
-  const handleMemberSearch = async (e: React.FormEvent) => {
+  const handleMemberSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const query = memberSearchTerm.trim();
-    if (!query) {
-      router.push('/traders');
-      return;
-    }
-
-    // Resolve an exact shop name to its individual accredited trader profile.
-    // The trader API is intentionally separate from the physical outlet directory.
-    try {
-      const response = await fetch(`/api/traders?q=${encodeURIComponent(query)}`, { cache: 'no-store' });
-      const payload = await response.json();
-      const matches = Array.isArray(payload?.traders) ? payload.traders : [];
-      const exactMatches = matches.filter((trader: any) =>
-        String(trader.shopName || '').trim().toLocaleLowerCase() === query.toLocaleLowerCase()
-      );
-      if (response.ok && payload.success && exactMatches.length === 1 && exactMatches[0].slug) {
-        router.push(`/traders/${encodeURIComponent(exactMatches[0].slug)}`);
-        return;
-      }
-    } catch {
-      // Keep the directory search available if profile lookup is temporarily unavailable.
-    }
-    router.push(`/traders?q=${encodeURIComponent(query)}`);
+    const params = new URLSearchParams({ directory: '1' });
+    if (query) params.set('q', query);
+    router.push(`/outlets?${params.toString()}`);
   };
 
   const handleMoveSection = async (sectionId: string, direction: 'up' | 'down') => {
