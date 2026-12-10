@@ -14,13 +14,15 @@ const NO_IMAGE = '/assets/photos/image-unavailable.svg';
 
 interface OutletsBrowserProps {
   initialOutlets: Array<OutletData & { galleryImages?: string[]; isFeatured?: boolean; craftsOnSite?: string }>;
+  initialTraders?: Array<{ id: string; slug: string; shopName: string; dzongkhag: string; town: string; shortDescription: string; craftKeys: string[]; productTypes: string[]; bannerUrl: string | null }>;
+  tradersUnavailable?: boolean;
   clusters: any[];
   unavailable?: boolean;
   initialQuery?: string;
   searchResultsOnly?: boolean;
 }
 
-export default function OutletsBrowser({ initialOutlets, clusters, unavailable = false, initialQuery = '', searchResultsOnly = false }: OutletsBrowserProps) {
+export default function OutletsBrowser({ initialOutlets, initialTraders = [], tradersUnavailable = false, clusters, unavailable = false, initialQuery = '', searchResultsOnly = false }: OutletsBrowserProps) {
   const { language, t } = useLanguage();
   const isDz = language === 'dz';
   const outletText = (outlet: OutletData, key: 'name' | 'place' | 'note' | 'description' | 'hours' | 'stalls' | 'payment') => resolveOutletText(outlet, language, key);
@@ -76,13 +78,14 @@ export default function OutletsBrowser({ initialOutlets, clusters, unavailable =
           <p className="crumbs"><Link href="/">{t('nav.home', 'Home')}</Link> / {isDz ? 'ཚོང་ཁང་' : 'Outlets'}</p>
           <div className="section__head">
             <div>
-              <h1 className="display display--page">{isDz ? 'HAB གི་ཚོང་ཁང' : 'HAB outlets'}</h1>
+              <h1 className="display display--page">{isDz ? 'HAB གི་ཚོང་ཁང' : 'HAB outlets & traders'}</h1>
               {searchQuery.trim() && <p className="section__lede">{isDz ? 'འཚོལ་ཞིབ་གྲུབ་འབྲས' : 'Results matching'} “{searchQuery.trim()}”</p>}
             </div>
           </div>
-          {unavailable ? <p role="alert">The outlet directory is temporarily unavailable. Please try again shortly.</p> : filteredOutlets.length ? (
+          {unavailable && !initialTraders.length ? <p role="alert">The outlet directory is temporarily unavailable. Please try again shortly.</p> : filteredOutlets.length || initialTraders.length ? (
             <>
-              <p className="footnote" style={{ marginBottom: 18 }}>{filteredOutlets.length} {isDz ? 'ཚོང་ཁང་ཐོ་བཀོད།' : filteredOutlets.length === 1 ? 'outlet found' : 'outlets found'}</p>
+              {unavailable && <p role="alert" className="mb-4">The outlet directory is temporarily unavailable. Showing accredited trader matches only.</p>}
+              <p className="footnote" style={{ marginBottom: 18 }}>{filteredOutlets.length} {isDz ? 'ཚོང་ཁང་ཐོ་བཀོད།' : filteredOutlets.length === 1 ? 'outlet' : 'outlets'} · {initialTraders.length} {initialTraders.length === 1 ? 'accredited trader' : 'accredited traders'} found</p>
               <div className="grid grid--3">
                 {filteredOutlets.map((outlet: any) => (
                   <article key={outlet.key} data-hab-record-key={`outlet:${outlet.id || outlet.key}`} className="card outlet hover:shadow-md transition-shadow">
@@ -100,9 +103,26 @@ export default function OutletsBrowser({ initialOutlets, clusters, unavailable =
                     </div>
                   </article>
                 ))}
+                {initialTraders.map((trader) => (
+                  <article key={trader.id} data-hab-record-key={`trader:${trader.slug}`} className="card outlet hover:shadow-md transition-shadow">
+                    <Link href={`/traders/${encodeURIComponent(trader.slug)}`}>
+                      <div className="frame frame--wide16" style={{ position: 'relative', overflow: 'hidden' }}>
+                        {trader.bannerUrl ? <Image src={trader.bannerUrl} alt={`${trader.shopName} shop`} fill unoptimized sizes="(max-width: 768px) 100vw, 33vw" style={{ objectFit: 'cover' }} loading="lazy" /> : <div className="absolute inset-0 flex items-center justify-center text-sm text-[#806d5b]">Shop photo not provided</div>}
+                      </div>
+                    </Link>
+                    <div className="card__body">
+                      <span className="tag">HAB Verified Trader</span>
+                      <h2 className="card__title clamp-2"><Link href={`/traders/${encodeURIComponent(trader.slug)}`}>{trader.shopName}</Link></h2>
+                      <p className="card__meta clamp-1 flex items-center gap-1"><MapPin className="w-3 h-3 text-[#8B2E24] flex-shrink-0" />{[trader.town, trader.dzongkhag].filter(Boolean).join(', ')}</p>
+                      <p className="card__text clamp-3">{trader.shortDescription}</p>
+                      {(trader.craftKeys.length > 0 || trader.productTypes.length > 0) && <p className="outlet__hours mt-2 text-xs text-[#6B5A4C]">{[trader.craftKeys.length ? `Crafts: ${trader.craftKeys.join(', ')}` : '', trader.productTypes.length ? `Products: ${trader.productTypes.join(', ')}` : ''].filter(Boolean).join(' · ')}</p>}
+                    </div>
+                  </article>
+                ))}
               </div>
             </>
-          ) : <div className="card" role="status" style={{ padding: 28 }}>{searchQuery.trim() ? `No outlets match “${searchQuery.trim()}”.` : 'No outlets have been listed yet.'}</div>}
+          ) : <div className="card" role="status" style={{ padding: 28 }}>{tradersUnavailable ? 'Accredited trader listings are temporarily unavailable.' : searchQuery.trim() ? `No outlets or accredited traders match “${searchQuery.trim()}”.` : 'No outlets or accredited traders have been listed yet.'}</div>}
+          {tradersUnavailable && (filteredOutlets.length > 0 || initialTraders.length > 0) && <p role="status" className="footnote" style={{ marginTop: 18 }}>Accredited trader listings are temporarily unavailable.</p>}
         </section>
       </main>
     );

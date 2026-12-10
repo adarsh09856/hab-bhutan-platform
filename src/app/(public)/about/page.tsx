@@ -28,6 +28,7 @@ export default function AboutPage() {
     team: Array<{ role: string; name: string; note: string; photo?: string; bio?: string }>;
     milestones: Array<{ y: string; t: string }>;
   } | null>(null);
+  const [governanceStatus, setGovernanceStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
 
   const [liveEditorOpen, setLiveEditorOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<{
@@ -58,17 +59,20 @@ export default function AboutPage() {
 
     // 2. Dynamic API: Governance & Team
     fetch('/api/governance', { cache: 'no-store' })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data?.success) {
-          setGovernance({
-            board: data.board || [],
-            team: data.team || [],
-            milestones: data.milestones || [],
-          });
-        }
+      .then((res) => {
+        if (!res.ok) throw new Error('Governance request failed');
+        return res.json();
       })
-      .catch(() => {});
+      .then((data) => {
+        if (!data?.success) throw new Error('Governance response was unsuccessful');
+        setGovernance({
+          board: data.board || [],
+          team: data.team || [],
+          milestones: data.milestones || [],
+        });
+        setGovernanceStatus('loaded');
+      })
+      .catch(() => setGovernanceStatus('error'));
 
     // 3. Live Sync Listener
     const handleSettingsUpdate = (e: any) => {
@@ -390,7 +394,7 @@ export default function AboutPage() {
               </figure>
             </article>
           ))}
-        </div> : <p className="footnote" role="status">Trustee names and portraits will be published after they are confirmed by HAB.</p>}
+        </div> : <p className="footnote" role="status">{governanceStatus === 'loading' ? 'Loading trustee information…' : governanceStatus === 'error' ? 'Trustee information could not be loaded. Please try again later.' : 'No confirmed trustee records are currently available.'}</p>}
       </section>
 
       {/* 7. Secretariat */}
@@ -427,7 +431,7 @@ export default function AboutPage() {
               </figure>
             </article>
           ))}
-        </div> : <p className="footnote" role="status">Names and portraits to be supplied by the Secretariat. For assistance, contact <a href="mailto:officehab@gmail.com">officehab@gmail.com</a>.</p>}
+        </div> : <p className="footnote" role="status">{governanceStatus === 'loading' ? 'Loading Secretariat information…' : governanceStatus === 'error' ? 'Secretariat information could not be loaded. Please try again later.' : <>No Secretariat records are currently available. For assistance, contact <a href="mailto:officehab@gmail.com">officehab@gmail.com</a>.</>}</p>}
         {teamList.length > 0 && <p className="footnote">Names and portfolios accredited by the Secretariat.</p>}
       </section>
 
