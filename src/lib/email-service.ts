@@ -141,6 +141,13 @@ export function replacePlaceholders(template: string, variables: Record<string, 
   });
 }
 
+function replacePrivateHostActivationLinks(body: string, activationUrl: string): string {
+  return body.replace(
+    /https?:\/\/(?:0\.0\.0\.0|localhost|127\.0\.0\.1|\[::1?\])(?::\d+)?\/auth\/reset-password(?:\?[^\s"'<>)]*)?/gi,
+    activationUrl,
+  );
+}
+
 /**
  * Fetches an email template by key from SiteSetting with fallback to DEFAULT_TEMPLATES
  */
@@ -405,7 +412,10 @@ export async function sendMembershipStatusEmail(params: {
     };
 
     const subject = replacePlaceholders(template.subject, variables);
-    const body = replacePlaceholders(template.body, variables);
+    const bodyTemplate = isApproved
+      ? replacePrivateHostActivationLinks(template.body, activationUrl)
+      : template.body;
+    const body = replacePlaceholders(bodyTemplate, variables);
 
     return await sendEmail({
       to: params.application.email,

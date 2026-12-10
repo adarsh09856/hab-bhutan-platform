@@ -35,6 +35,7 @@ export default function FileUploadInput({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const cleanValue = value === 'leaf' || value === 'tree' ? '' : (value || '');
+  const isTemporaryFacebookCdnUrl = /^https?:\/\/[^/]*fbcdn\.net\//i.test(cleanValue);
   const isPdf = cleanValue && (cleanValue.toLowerCase().endsWith('.pdf') || cleanValue.toLowerCase().includes('.pdf'));
   const isImage = cleanValue && !isPdf && (
     cleanValue.match(/\.(jpeg|jpg|gif|png|webp|svg|avif)($|\?)/i) ||
@@ -305,6 +306,12 @@ export default function FileUploadInput({
             </div>
           )}
         </div>
+      )}
+
+      {isTemporaryFacebookCdnUrl && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+          Facebook CDN image links can expire. Upload the original photo using the file picker so it stays available on HAB.
+        </p>
       )}
 
       {error && (
