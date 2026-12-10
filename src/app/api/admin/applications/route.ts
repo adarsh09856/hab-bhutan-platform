@@ -5,6 +5,7 @@ import prisma from '@/lib/prisma';
 import { requirePermission, getClientIp } from '@/lib/rbac';
 import { logAudit } from '@/lib/audit';
 import { sendMembershipStatusEmail } from '@/lib/email-service';
+import { getPublicAppOrigin } from '@/lib/public-app-origin';
 import {
   getAllFallbackApplications,
   updateFallbackApplication,
@@ -14,29 +15,8 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-const CANONICAL_HAB_ORIGIN = 'https://hab.touratbhutan.info';
-
-function getCanonicalHabOrigin() {
-  const configuredUrl = process.env.NEXT_PUBLIC_APP_URL;
-  if (configuredUrl) {
-    try {
-      const configured = new URL(configuredUrl);
-      if (
-        configured.protocol === 'https:' &&
-        configured.hostname.toLowerCase() === 'hab.touratbhutan.info' &&
-        !configured.port
-      ) {
-        return configured.origin;
-      }
-    } catch {
-      // Fall back to HAB's canonical public origin for malformed/internal URLs.
-    }
-  }
-  return CANONICAL_HAB_ORIGIN;
-}
-
 function buildMemberActivationUrl(token: string) {
-  const url = new URL('/auth/reset-password', getCanonicalHabOrigin());
+  const url = new URL('/auth/reset-password', getPublicAppOrigin());
   url.searchParams.set('token', token);
   return url.toString();
 }

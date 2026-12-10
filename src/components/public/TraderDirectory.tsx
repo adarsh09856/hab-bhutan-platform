@@ -8,8 +8,8 @@ import { CRAFTS } from '@/lib/data';
 const PRODUCT_TYPES = ['Textiles', 'Clothing & accessories', 'Home & living', 'Jewellery', 'Art & decor', 'Paper & stationery', 'Food & gifts', 'Other'] as const;
 
 type TraderCard = {
-  id: string; slug: string; shopName: string; dzongkhag: string; town: string;
-  shortDescription: string; craftKeys: string[]; productTypes: string[]; bannerUrl: string | null; productPhotoUrls?: string[];
+  id: string; slug: string; shopName: string; dzongkhag: string; town: string; address?: string;
+  shortDescription: string; description?: string; craftKeys: string[]; productTypes: string[]; bannerUrl: string | null; productPhotoUrls?: string[];
 };
 
 type TraderApiResponse = { success: boolean; traders?: TraderCard[]; error?: string };
@@ -76,7 +76,9 @@ export default function TraderDirectory({ initialQuery = '', initialDzongkhag = 
     return traders.filter((item) => (!dzongkhag || String(item.dzongkhag || '').toLowerCase() === dzongkhag.toLowerCase())
       && (!craft || (item.craftKeys || []).some((key) => key.toLowerCase() === craft.toLowerCase()))
       && (!productType || (item.productTypes || []).some((type) => type.toLowerCase() === productType.toLowerCase()))
-      && (!needle || [item.shopName, item.town, item.dzongkhag, item.shortDescription, ...(item.craftKeys || []).flatMap((key) => [key, craftLabel(key)]), ...(item.productTypes || [])].some((value) => String(value || '').toLowerCase().includes(needle))));
+      && (!needle || [item.shopName, item.town, item.dzongkhag, item.address, item.shortDescription, item.description,
+        ...(item.craftKeys || []).flatMap((key) => [key, craftLabel(key)]), ...(item.productTypes || [])]
+        .some((value) => String(value || '').toLowerCase().includes(needle))));
   }, [traders, query, dzongkhag, craft, productType]);
 
   const resetLimit = () => setLimit(12);

@@ -5,30 +5,12 @@ import { getClientIp } from '@/lib/rbac';
 import { logAudit } from '@/lib/audit';
 import { checkDurableRateLimit } from '@/lib/rate-limit';
 import { sendEmail } from '@/lib/email-service';
+import { getPublicAppOrigin } from '@/lib/public-app-origin';
 
 export const dynamic = 'force-dynamic';
 
-const CANONICAL_HAB_ORIGIN = 'https://hab.touratbhutan.info';
-
 function buildPasswordResetUrl(token: string) {
-  const configuredUrl = process.env.NEXT_PUBLIC_APP_URL;
-  let origin = CANONICAL_HAB_ORIGIN;
-  if (configuredUrl) {
-    try {
-      const configured = new URL(configuredUrl);
-      if (
-        configured.protocol === 'https:' &&
-        configured.hostname.toLowerCase() === 'hab.touratbhutan.info' &&
-        !configured.port
-      ) {
-        origin = configured.origin;
-      }
-    } catch {
-      // Ignore malformed/internal values and use HAB's canonical public origin.
-    }
-  }
-
-  const url = new URL('/auth/reset-password', origin);
+  const url = new URL('/auth/reset-password', getPublicAppOrigin());
   url.searchParams.set('token', token);
   return url.toString();
 }

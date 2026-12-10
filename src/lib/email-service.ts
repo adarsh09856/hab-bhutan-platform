@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { escapeEmailHtml } from '@/lib/email-html';
 import { logAudit } from '@/lib/audit';
 import { smtpConnectionOptions } from '@/lib/smtp-options';
+import { getPublicAppOrigin } from '@/lib/public-app-origin';
 
 export interface SmtpConfig {
   host?: string;
@@ -393,7 +394,7 @@ export async function sendMembershipStatusEmail(params: {
       body: 'Kuzuzangpo la {{applicantName}},\n\nThe Secretariat is reviewing your membership application and supporting documents. We will notify you when a decision is made.\n\nHandicrafts Association of Bhutan',
     } : await getEmailTemplate(templateKey);
 
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://hab.org.bt';
+    const baseUrl = getPublicAppOrigin();
     const activationUrl = params.activationUrl || `${baseUrl}/portal/activate?id=${params.application.id}`;
 
     const variables = {

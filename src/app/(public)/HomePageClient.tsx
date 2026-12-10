@@ -542,13 +542,31 @@ export default function HomePageClient({
     return () => window.clearInterval(timer);
   }, [allOutletsPool, punakhaOutlet?.key]);
 
-  const handleMemberSearch = (e: React.FormEvent) => {
+  const handleMemberSearch = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (memberSearchTerm.trim()) {
-      router.push(`/traders?q=${encodeURIComponent(memberSearchTerm.trim())}`);
-    } else {
+    const query = memberSearchTerm.trim();
+    if (!query) {
       router.push('/traders');
+      return;
     }
+
+    // Resolve an exact shop name to its individual accredited trader profile.
+    // The trader API is intentionally separate from the physical outlet directory.
+    try {
+      const response = await fetch(`/api/traders?q=${encodeURIComponent(query)}`, { cache: 'no-store' });
+      const payload = await response.json();
+      const matches = Array.isArray(payload?.traders) ? payload.traders : [];
+      const exactMatches = matches.filter((trader: any) =>
+        String(trader.shopName || '').trim().toLocaleLowerCase() === query.toLocaleLowerCase()
+      );
+      if (response.ok && payload.success && exactMatches.length === 1 && exactMatches[0].slug) {
+        router.push(`/traders/${encodeURIComponent(exactMatches[0].slug)}`);
+        return;
+      }
+    } catch {
+      // Keep the directory search available if profile lookup is temporarily unavailable.
+    }
+    router.push(`/traders?q=${encodeURIComponent(query)}`);
   };
 
   const handleMoveSection = async (sectionId: string, direction: 'up' | 'down') => {
@@ -1416,10 +1434,13 @@ export default function HomePageClient({
             <div className="grid grid--2">
               {publications.slice(0, 4).map((pb, idx) => {
                 const metaText = pb.metaDetails || pb.meta || '';
-                const fileLink = pb.fileUrl || pb.file_url;
                 const kindText = (pb.kind || 'Publication').replace(/^Latest\s*·\s*/i, '');
+                const fileLink = pb.fileUrl || pb.file_url;
+                const publicationHref = fileLink || (pb.id
+                  ? `/publications/${encodeURIComponent(pb.id)}`
+                  : '/publications');
                 return (
-                  <Link key={pb.id || idx} className="card pub" href={fileLink || '/publications'}>
+                  <Link key={pb.id || idx} className="card pub" href={publicationHref}>
                     <span className="eyebrow eyebrow--accent eyebrow--sm">{kindText}</span>
                     <span className="pub__title clamp-3">{pb.title}</span>
                     {metaText && <span className="pub__meta">{metaText}{fileLink ? ' ↓' : ''}</span>}

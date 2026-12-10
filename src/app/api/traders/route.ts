@@ -22,7 +22,9 @@ export async function GET(request: NextRequest) {
     });
     const list = rows.map(({ id, slug, shopName, dzongkhag, town, address, mapUrl, openingHours, shortDescription, description, craftKeys, productTypes, productPhotoUrls, bannerUrl, expiresAt, verifiedSince, sortOrder }) => ({ id, slug, shopName, dzongkhag, town, address, mapUrl, openingHours, shortDescription, description, craftKeys, productTypes, productPhotoUrls, bannerUrl, expiresAt, verifiedSince, sortOrder }))
       .filter((row) => !craft || (Array.isArray(row.craftKeys) && row.craftKeys.some((key) => String(key).toLowerCase() === craft.toLowerCase())))
-      .filter((row) => !q || [row.shopName, row.dzongkhag, row.town, row.shortDescription, ...(Array.isArray(row.craftKeys) ? row.craftKeys : [])].some((part) => String(part || '').toLowerCase().includes(q.toLowerCase())));
+      .filter((row) => !q || [row.shopName, row.dzongkhag, row.town, row.address, row.shortDescription, row.description,
+        ...(Array.isArray(row.craftKeys) ? row.craftKeys : []), ...(Array.isArray(row.productTypes) ? row.productTypes : [])]
+        .some((part) => String(part || '').toLowerCase().includes(q.toLowerCase())));
     return NextResponse.json({ success: true, count: list.length, traders: list }, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
     return NextResponse.json({ success: false, error: 'Trader directory is temporarily unavailable.' }, { status: 503 });
