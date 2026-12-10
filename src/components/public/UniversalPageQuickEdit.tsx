@@ -149,7 +149,13 @@ export default function UniversalPageQuickEdit() {
         if (localizedText !== undefined && joinEditableText(editableTextNodes(element)) !== localizedText) setVisibleText(element, localizedText);
       }
       const anchor = element instanceof HTMLAnchorElement ? element : element.closest('a');
-      if (anchor && value.href !== undefined && anchor.getAttribute('href') !== value.href) anchor.setAttribute('href', value.href);
+      // Publication cards take their destination from each publication record's
+      // file URL. A legacy Quick Edit href saved on a nested title/category span
+      // must not replace that record-specific PDF link with a shared page URL.
+      const publicationFileLink = anchor?.matches('#publications a.card.pub');
+      if (anchor && !publicationFileLink && value.href !== undefined && anchor.getAttribute('href') !== value.href) {
+        anchor.setAttribute('href', value.href);
+      }
     }
   }, [language]);
 

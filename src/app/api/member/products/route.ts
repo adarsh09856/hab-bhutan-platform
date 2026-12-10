@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getSessionUser } from '@/lib/rbac';
 import { logAudit } from '@/lib/audit';
+import { CRAFTS } from '@/lib/data';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,8 +44,12 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   const { name, craftKey, priceUSD, priceBTN, stock, description, dimensions, materials, imageUrl } = body;
   const selectedCraftKey = typeof craftKey === 'string' ? craftKey.trim() : '';
+  const normalizedCraftKey = selectedCraftKey.toLocaleLowerCase();
+  const canonicalCraftKey = CRAFTS.find((craft) =>
+    craft.key.toLocaleLowerCase() === normalizedCraftKey || craft.id.toLocaleLowerCase() === normalizedCraftKey
+  )?.key || selectedCraftKey;
 
-  if (!name?.trim() || !selectedCraftKey || !priceUSD || !description?.trim()) {
+  if (!name?.trim() || !canonicalCraftKey || !priceUSD || !description?.trim()) {
     return NextResponse.json({ error: 'Name, craft category, price, and description are required' }, { status: 400 });
   }
 
@@ -52,7 +57,7 @@ export async function POST(req: NextRequest) {
     // Product.craftKey is a foreign key to Craft.key. Resolve against the live
     // catalogue and never create or seed a Craft as a side effect of submission.
     const craft = await prisma.craft.findFirst({
-      where: { key: selectedCraftKey, isActive: true },
+      where: { key: canonicalCraftKey, isActive: true },
       select: { key: true },
     });
     if (!craft) {
@@ -61,7 +66,7 @@ export async function POST(req: NextRequest) {
 
     // Generate unique product code
     const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-    const code = `HAB-${selectedCraftKey.slice(0, 3).toUpperCase()}-${randomSuffix}`;
+    const code = `HAB-${canonicalCraftKey.slice(0, 3).toUpperCase()}-${randomSuffix}`;
 
     const product = await prisma.product.create({
       data: {

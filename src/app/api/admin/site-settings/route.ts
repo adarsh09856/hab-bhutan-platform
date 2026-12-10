@@ -424,7 +424,7 @@ export async function PUT(req: NextRequest) {
       membershipLeftTitle: body.membershipLeftTitle || 'Find a registered trader',
       membershipLeftText: body.membershipLeftText || 'Find HAB-verified shops and traders across Bhutan by craft, product or dzongkhag.',
       membershipLeftCtaText: body.membershipLeftCtaText || 'Search',
-      membershipLeftCtaLink: body.membershipLeftCtaLink || '/outlets?directory=1',
+      membershipLeftCtaLink: body.membershipLeftCtaLink || '/traders',
       membershipRightTitle: body.membershipRightTitle || 'List your shop with HAB',
       membershipRightText: body.membershipRightText || 'Registered traders get a verified listing, buyer introductions and a place in HAB’s trader directory.',
       membershipRightCtaText: body.membershipRightCtaText || 'Register as a trader',

@@ -339,7 +339,7 @@ export default function UniversalLiveSectionEditor({
           s.membershipLeftText ||
           'Find HAB-verified shops and traders across Bhutan by craft, product or dzongkhag.',
         membershipLeftCtaText: s.membershipLeftCtaText || 'Search',
-        membershipLeftCtaLink: s.membershipLeftCtaLink || '/outlets?directory=1',
+        membershipLeftCtaLink: s.membershipLeftCtaLink || '/traders',
         membershipRightTitle: s.membershipRightTitle || 'List your shop with HAB',
         membershipRightText:
           s.membershipRightText ||

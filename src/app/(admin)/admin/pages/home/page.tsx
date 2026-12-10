@@ -138,7 +138,7 @@ export default function HomePageStudio() {
     membershipLeftTitle: 'Find a registered trader',
     membershipLeftText: 'Find HAB-verified shops and traders across Bhutan by craft, product or dzongkhag.',
     membershipLeftCtaText: 'Search',
-    membershipLeftCtaLink: '/outlets?directory=1',
+    membershipLeftCtaLink: '/traders',
     membershipRightTitle: 'List your shop with HAB',
     membershipRightText: 'Registered traders get a verified listing, buyer introductions and a place in HAB’s trader directory.',
 
