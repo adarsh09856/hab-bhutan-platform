@@ -3046,10 +3046,10 @@ html[data-rhythm="catalogue"] .frame--wide{min-height:280px}
 .teamrow__avatar.about-profile-portrait{display:flex;align-items:center;justify-content:center}
 
 /* About leadership cards keep the admin-managed writeup beside a uniform
-   portrait frame on desktop, then stack cleanly at narrow widths. */
+   portrait frame, with enough width for readable copy before two cards share a row. */
 .about-leadership-grid{align-items:stretch}
 .grid--people.about-leadership-grid,
-.grid--team.about-leadership-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr))}
+.grid--team.about-leadership-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr))}
 .about-leader-card{
   display:grid;grid-template-columns:minmax(0,1fr) 168px;grid-template-areas:"copy photo";
   align-items:center;gap:24px;padding:22px;
