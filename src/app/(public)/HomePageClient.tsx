@@ -545,10 +545,7 @@ export default function HomePageClient({
   const handleMemberSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const query = memberSearchTerm.trim();
-    const params = new URLSearchParams();
-    if (query) params.set('q', query);
-    params.set('directory', '1');
-    const directoryUrl = query ? `/outlets?${params.toString()}` : '/outlets?directory=1';
+    const directoryUrl = query ? `/traders?q=${encodeURIComponent(query)}` : '/traders';
     router.push(directoryUrl);
   };
 

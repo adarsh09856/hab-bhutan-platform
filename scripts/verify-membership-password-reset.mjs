@@ -2,6 +2,7 @@ import nextEnv from '@next/env';
 import { PrismaClient } from '@prisma/client';
 import { SignJWT } from 'jose';
 import bcrypt from 'bcryptjs';
+import { createHash, randomBytes } from 'node:crypto';
 
 nextEnv.loadEnvConfig(process.cwd(), true);
 
@@ -10,6 +11,17 @@ const baseUrl = process.env.QUICK_EDIT_TEST_URL || 'http://127.0.0.1:3034';
 const parsedUrl = new URL(baseUrl);
 if (!['127.0.0.1', 'localhost', '::1'].includes(parsedUrl.hostname)) {
   throw new Error('Safety check: this verification script only runs against a loopback test server.');
+}
+const databaseUrl = process.env.DATABASE_URL || '';
+if (!databaseUrl) throw new Error('Safety check: DATABASE_URL must point to an isolated test database.');
+const parsedDatabaseUrl = new URL(databaseUrl);
+const databaseHost = parsedDatabaseUrl.hostname;
+if (!['127.0.0.1', 'localhost', '::1'].includes(databaseHost)) {
+  throw new Error('Safety check: this verification script only runs against a loopback test database.');
+}
+const databaseName = decodeURIComponent(parsedDatabaseUrl.pathname.replace(/^\/+/, ''));
+if (!/(^|[-_])(test|verify|verification)([-_]|$)/i.test(databaseName)) {
+  throw new Error('Safety check: the database name must explicitly identify a test or verification database.');
 }
 
 const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -21,6 +33,7 @@ let actor;
 let memberUser;
 let member;
 let application;
+let trader;
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -38,7 +51,7 @@ async function request(path, token, options = {}) {
   return { response, body };
 }
 
-async function createToken(user, userRole) {
+async function createToken(user, userRole, mustChangePassword = false) {
   return new SignJWT({
     user: {
       id: user.id,
@@ -52,7 +65,7 @@ async function createToken(user, userRole) {
       roleStatus: userRole.status,
       permissions,
       sessionVersion: user.sessionVersion,
-      mustChangePassword: false,
+      mustChangePassword,
     },
   })
     .setProtectedHeader({ alg: 'HS256' })
@@ -65,6 +78,30 @@ try {
   assert(process.env.JWT_SECRET && process.env.JWT_SECRET.length >= 32, 'Local JWT_SECRET is missing or too short.');
   const craft = await prisma.craft.findFirst({ select: { key: true } });
   assert(craft, 'No craft exists in the local test database.');
+
+  trader = await prisma.traderRecord.create({
+    data: {
+      slug: `codex-test-trader-${suffix}`,
+      shopName: 'Temporary HAB Verification Trader',
+      registrationNumber: `TEST-TRADER-${suffix}`,
+      dzongkhag: 'Thimphu',
+      town: 'Thimphu',
+      address: 'Temporary isolated verification record.',
+      shortDescription: 'Temporary trader used only for isolated route verification.',
+      description: 'Temporary trader verification record; never a public production listing.',
+      craftKeys: [craft.key],
+      productTypes: ['Test product'],
+      expiresAt: new Date('2030-12-31T00:00:00Z'),
+      isVisible: true,
+    },
+  });
+  const traderResults = await fetch(`${baseUrl}/traders?q=Thimphu`);
+  const traderHtml = await traderResults.text();
+  assert(traderResults.ok && traderHtml.includes(trader.shopName), 'Trader search did not display the matching published trader record.');
+  const unrelatedTraderResults = await fetch(`${baseUrl}/traders?q=Paro`);
+  const unrelatedTraderHtml = await unrelatedTraderResults.text();
+  assert(unrelatedTraderResults.ok && !unrelatedTraderHtml.includes(trader.shopName), 'Trader search included a record that did not match the query.');
+  assert(!traderHtml.includes('traderDirectorySearch'), 'The trader result page unexpectedly rendered a duplicate search box.');
 
   role = await prisma.role.create({ data: { name: 'Temporary member password reset verification', slug: roleSlug, permissions } });
   actor = await prisma.user.create({
@@ -115,32 +152,97 @@ try {
   assert(listed.response.ok && listedApplication?.memberUserId === memberUser.id, 'Approved membership list did not resolve its verified enrolled user account.');
   assert(listedApplication.memberAccountEmail === memberUser.email, 'Membership list did not expose the enrolled account email.');
 
+  const setupToken = randomBytes(32).toString('hex');
+  await prisma.user.update({
+    where: { id: memberUser.id },
+    data: {
+      mustChangePassword: true,
+      resetTokenHash: createHash('sha256').update(setupToken).digest('hex'),
+      resetTokenExpiry: new Date(Date.now() + 60 * 60 * 1000),
+    },
+  });
+  const setupPage = await request(`/auth/reset-password?token=${encodeURIComponent(setupToken)}`);
+  assert(setupPage.response.ok, `Password setup link page did not load (HTTP ${setupPage.response.status}).`);
+  const oldMemberAccess = await request('/api/member/products', staleMemberToken);
+  assert(oldMemberAccess.response.status === 401, `An old member session remained usable after setup was required (HTTP ${oldMemberAccess.response.status}).`);
+
+  const passwordSetup = await request('/api/auth/reset-password', null, {
+    method: 'POST',
+    body: JSON.stringify({ token: setupToken, newPassword: 'NewTestPassword9' }),
+  });
+  assert(passwordSetup.response.ok && passwordSetup.body.success, `Password setup link failed: ${passwordSetup.body.error || passwordSetup.response.status}.`);
+  memberUser = await prisma.user.findUnique({ where: { id: memberUser.id } });
+  assert(memberUser?.mustChangePassword === false && !memberUser?.resetTokenHash, 'Password setup did not clear the forced-reset state and one-time token.');
+  assert(bcrypt.compareSync('NewTestPassword9', memberUser.passwordHash), 'Password setup did not save the selected password.');
+  const memberSessionToken = await createToken(memberUser, role);
+  const productSubmission = await request('/api/member/products', memberSessionToken, {
+    method: 'POST',
+    body: JSON.stringify({
+      name: `Temporary HAB Verification Product ${suffix}`,
+      craftKey: craft.key,
+      priceUSD: 12,
+      stock: 1,
+      description: 'Temporary product used only for isolated submission verification.',
+    }),
+  });
+  assert(productSubmission.response.status === 201 && productSubmission.body.product?.status === 'PENDING_APPROVAL', 'Member product submission did not create a pending-review record.');
+  const invalidProductSubmission = await request('/api/member/products', memberSessionToken, {
+    method: 'POST',
+    body: JSON.stringify({ name: 'Invalid verification product', craftKey: craft.key, priceUSD: 0, stock: 1, description: 'Must be rejected.' }),
+  });
+  assert(invalidProductSubmission.response.status === 400, `An invalid member product was accepted (HTTP ${invalidProductSubmission.response.status}).`);
+  const reusedSetupLink = await request('/api/auth/reset-password', null, {
+    method: 'POST',
+    body: JSON.stringify({ token: setupToken, newPassword: 'AnotherTestPassword8' }),
+  });
+  assert(reusedSetupLink.response.status === 400, `A used password setup link was accepted again (HTTP ${reusedSetupLink.response.status}).`);
+
   const reset = await request('/api/admin/users/credentials', token, {
     method: 'POST',
     body: JSON.stringify({ userId: memberUser.id, action: 'RESET_PASSWORD' }),
   });
-  assert(reset.response.ok && reset.body.success && reset.body.temporaryPassword, `Password reset failed: ${reset.body.error || reset.response.status}.`);
+  assert(reset.response.ok && reset.body.success, `Password reset failed: ${reset.body.error || reset.response.status}.`);
+  assert(!reset.body.temporaryPassword && !reset.body.resetToken && !reset.body.resetUrl, 'Password reset exposed credentials or the bearer token in its API response.');
 
   const updatedUser = await prisma.user.findUnique({ where: { id: memberUser.id } });
   assert(updatedUser?.mustChangePassword === true, 'Reset did not require a password change at next sign-in.');
   assert(updatedUser?.sessionVersion === memberUser.sessionVersion + 1, 'Reset did not invalidate existing sessions.');
-  assert(bcrypt.compareSync(reset.body.temporaryPassword, updatedUser.passwordHash), 'Returned temporary password does not match the saved password hash.');
+  assert(Boolean(updatedUser?.resetTokenHash) && updatedUser?.resetTokenExpiry instanceof Date && updatedUser.resetTokenExpiry > new Date(), 'Reset did not store a valid, hashed, expiring setup token.');
+  assert(!bcrypt.compareSync('old-test-password', updatedUser.passwordHash), 'The previous password still works after reset.');
 
   const staleSessionAttempt = await request('/api/admin/users/credentials', staleMemberToken, {
     method: 'POST',
     body: JSON.stringify({ userId: memberUser.id, action: 'INVALID_TEST_ACTION' }),
   });
   assert(staleSessionAttempt.response.status === 401, `Pre-reset session remained usable (HTTP ${staleSessionAttempt.response.status}).`);
+  const staleMemberProductAttempt = await request('/api/member/products', staleMemberToken);
+  assert(staleMemberProductAttempt.response.status === 401, `A pre-reset member session still accessed products (HTTP ${staleMemberProductAttempt.response.status}).`);
 
-  console.log('PASS: approved application maps to its verified member account; password reset returns a matching temporary password, requires password change, increments sessionVersion, and invalidates the prior session. Local temporary records are removed in cleanup.');
+  const forcedPasswordSession = await createToken(memberUser, role, true);
+  const forcedPasswordAccess = await request('/api/member/products', forcedPasswordSession);
+  assert(forcedPasswordAccess.response.status === 401, `A forced-password session accessed the member API (HTTP ${forcedPasswordAccess.response.status}).`);
+
+  console.log('PASS: matching trader search returns only the matching published trader; the one-time password setup link loads, sets the password, expires on use, and revokes the old session; member product submission creates a pending-review record and rejects invalid prices; Admin reset stores a hashed expiring token, returns no password or bearer token, revokes old sessions, and blocks forced-password sessions. Temporary test records are removed in cleanup.');
 } catch (error) {
   console.error(`FAIL: ${error?.message || error}`);
   process.exitCode = 1;
 } finally {
+  if (member) await prisma.product.deleteMany({ where: { makerMemberId: member.id } }).catch(() => {});
+  if (trader) await prisma.traderRecord.deleteMany({ where: { id: trader.id } }).catch(() => {});
   if (application) await prisma.membershipApplication.deleteMany({ where: { id: application.id } }).catch(() => {});
   if (member) await prisma.member.deleteMany({ where: { id: member.id } }).catch(() => {});
-  const actorIds = [actor?.id].filter(Boolean);
-  if (actorIds.length) await prisma.auditLog.deleteMany({ where: { actorId: { in: actorIds } } }).catch(() => {});
+  const testUserIds = [actor?.id, memberUser?.id].filter(Boolean);
+  const testEntityIds = [application?.id, memberUser?.id].filter(Boolean);
+  if (testUserIds.length || testEntityIds.length) {
+    await prisma.auditLog.deleteMany({
+      where: {
+        OR: [
+          ...(testUserIds.length ? [{ actorId: { in: testUserIds } }] : []),
+          ...(testEntityIds.length ? [{ entityId: { in: testEntityIds } }] : []),
+        ],
+      },
+    }).catch(() => {});
+  }
   if (memberUser) await prisma.user.deleteMany({ where: { id: memberUser.id } }).catch(() => {});
   if (actor) await prisma.user.deleteMany({ where: { id: actor.id } }).catch(() => {});
   if (role) await prisma.role.deleteMany({ where: { id: role.id } }).catch(() => {});

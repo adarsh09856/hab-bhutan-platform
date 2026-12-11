@@ -383,6 +383,36 @@ export async function sendOrderShippedEmail(params: {
   }
 }
 
+export function buildPasswordSetupUrl(token: string): string {
+  const url = new URL('/auth/reset-password', getPublicAppOrigin());
+  url.searchParams.set('token', token);
+  return url.toString();
+}
+
+export async function sendPasswordSetupLinkEmail(params: {
+  to: string;
+  token: string;
+  expiresInHours: number;
+  auditEntityType?: string;
+  auditEntityId?: string;
+}) {
+  const resetUrl = buildPasswordSetupUrl(params.token);
+  const expiryText = params.expiresInHours === 1 ? 'one hour' : `${params.expiresInHours} hours`;
+  const body = `Use this secure link to set a new password for your HAB account:\n${resetUrl}\n\nThis one-time link expires in ${expiryText}. If you did not request it, contact the HAB Secretariat.`;
+  const safeUrl = escapeEmailHtml(resetUrl);
+  const html = `<div style="font-family:sans-serif;line-height:1.6;color:#1e293b"><p>Use this secure link to set a new password for your HAB account:</p><p><a href="${safeUrl}" style="color:#8B2E24;font-weight:600">Set your HAB password</a></p><p>This one-time link expires in ${escapeEmailHtml(expiryText)}. If you did not request it, contact the HAB Secretariat.</p></div>`;
+
+  return sendEmail({
+    to: params.to,
+    subject: 'Set up or reset your HAB password',
+    body,
+    html,
+    templateKey: 'password_reset',
+    auditEntityType: params.auditEntityType || 'User',
+    auditEntityId: params.auditEntityId || params.to,
+  });
+}
+
 /**
  * Dispatches membership decision email (approval or rejection)
  */
@@ -401,8 +431,10 @@ export async function sendMembershipStatusEmail(params: {
       body: 'Kuzuzangpo la {{applicantName}},\n\nThe Secretariat is reviewing your membership application and supporting documents. We will notify you when a decision is made.\n\nHandicrafts Association of Bhutan',
     } : await getEmailTemplate(templateKey);
 
-    const baseUrl = getPublicAppOrigin();
-    const activationUrl = params.activationUrl || `${baseUrl}/portal/activate?id=${params.application.id}`;
+    const activationUrl = params.activationUrl || '';
+    if (isApproved && !activationUrl) {
+      throw new Error('A secure member password setup link is required for approval emails.');
+    }
 
     const variables = {
       applicantName: params.application.applicantName || params.application.fullName || params.application.name || 'Artisan Applicant',
@@ -417,10 +449,22 @@ export async function sendMembershipStatusEmail(params: {
       : template.body;
     const body = replacePlaceholders(bodyTemplate, variables);
 
+    let html: string | undefined;
+    if (isApproved) {
+      const safeUrl = escapeEmailHtml(activationUrl);
+      const safeBody = escapeEmailHtml(body);
+      const link = `<a href="${safeUrl}" style="color:#8B2E24;font-weight:600">Set your member portal password</a>`;
+      const bodyWithLink = safeBody.includes(safeUrl)
+        ? safeBody.replace(safeUrl, link)
+        : `${safeBody}<br><br>${link}`;
+      html = `<div style="font-family:sans-serif;white-space:pre-line;line-height:1.6;color:#1e293b">${bodyWithLink}</div>`;
+    }
+
     return await sendEmail({
       to: params.application.email,
       subject,
       body,
+      html,
       templateKey: params.status === 'UNDER_REVIEW' ? 'application_under_review' : templateKey,
       auditEntityType: 'MembershipApplication',
       auditEntityId: params.application.id,

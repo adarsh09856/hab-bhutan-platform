@@ -49,8 +49,19 @@ export async function POST(req: NextRequest) {
     craft.key.toLocaleLowerCase() === normalizedCraftKey || craft.id.toLocaleLowerCase() === normalizedCraftKey
   )?.key || selectedCraftKey;
 
-  if (!name?.trim() || !canonicalCraftKey || !priceUSD || !description?.trim()) {
+  const cleanName = typeof name === 'string' ? name.trim() : '';
+  const cleanDescription = typeof description === 'string' ? description.trim() : '';
+  const parsedPriceUSD = Number(priceUSD);
+  const parsedStock = Number(stock);
+
+  if (!cleanName || !canonicalCraftKey || !cleanDescription) {
     return NextResponse.json({ error: 'Name, craft category, price, and description are required' }, { status: 400 });
+  }
+  if (!Number.isFinite(parsedPriceUSD) || parsedPriceUSD <= 0) {
+    return NextResponse.json({ error: 'Enter a valid price greater than zero.' }, { status: 400 });
+  }
+  if (!Number.isSafeInteger(parsedStock) || parsedStock < 1) {
+    return NextResponse.json({ error: 'Enter a whole-number initial stock of at least one.' }, { status: 400 });
   }
 
   try {
@@ -71,15 +82,15 @@ export async function POST(req: NextRequest) {
     const product = await prisma.product.create({
       data: {
         code,
-        name: name.trim(),
+        name: cleanName,
         craftKey: craft.key,
         makerMemberId: dbUser.memberProfile.id,
         region: dbUser.memberProfile.dzongkhag || 'Thimphu',
-        priceUSD: Number(priceUSD),
-        stock: Number(stock) || 1,
-        description: description.trim(),
-        images: [{ url: imageUrl?.trim() || '/assets/photos/product-hhb01.jpg', role: 'primary' }],
-        status: 'DRAFT',
+        priceUSD: parsedPriceUSD,
+        stock: parsedStock,
+        description: cleanDescription,
+        images: [{ url: typeof imageUrl === 'string' && imageUrl.trim() ? imageUrl.trim() : '/assets/photos/product-hhb01.jpg', role: 'primary' }],
+        status: 'PENDING_APPROVAL',
       },
       include: { craft: true },
     });

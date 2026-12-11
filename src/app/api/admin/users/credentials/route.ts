@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import prisma from '@/lib/prisma';
 import { requirePermission, getClientIp } from '@/lib/rbac';
 import { logAudit } from '@/lib/audit';
+import { sendPasswordSetupLinkEmail } from '@/lib/email-service';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +12,7 @@ export async function POST(req: NextRequest) {
   try {
     const session = await requirePermission(req, 'users:edit');
     const body = await req.json();
-    const { userId, action, roleId, status, customPassword } = body;
+    const { userId, action, roleId, status } = body;
 
     if (!userId) {
       return NextResponse.json({ success: false, error: 'User ID is required.' }, { status: 400 });
@@ -29,18 +30,18 @@ export async function POST(req: NextRequest) {
     const ip = getClientIp(req);
 
     if (action === 'RESET_PASSWORD') {
-      // Generate a temporary 10-char password or use custom
-      const tempPassword = customPassword && customPassword.trim().length >= 8
-        ? customPassword.trim()
-        : `Hab@${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
-
-      const newHash = bcrypt.hashSync(tempPassword, 12);
+      const resetToken = crypto.randomBytes(32).toString('hex');
+      const resetTokenHash = crypto.createHash('sha256').update(resetToken).digest('hex');
+      const resetTokenExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const unusablePasswordHash = bcrypt.hashSync(crypto.randomBytes(32).toString('hex'), 12);
 
       await prisma.user.update({
         where: { id: userId },
         data: {
-          passwordHash: newHash,
+          passwordHash: unusablePasswordHash,
           mustChangePassword: true,
+          resetTokenHash,
+          resetTokenExpiry,
           sessionVersion: { increment: 1 }, // Invalidate existing sessions immediately
         },
       });
@@ -53,13 +54,21 @@ export async function POST(req: NextRequest) {
         action: 'ADMIN_PASSWORD_RESET',
         entityType: 'User',
         entityId: userId,
-        details: { targetEmail: targetUser.email, mustChangePassword: true },
+        details: { targetEmail: targetUser.email, mustChangePassword: true, linkExpiresAt: resetTokenExpiry.toISOString() },
+      });
+
+      const emailDelivery = await sendPasswordSetupLinkEmail({
+        to: targetUser.email,
+        token: resetToken,
+        expiresInHours: 24,
+        auditEntityType: 'User',
+        auditEntityId: targetUser.id,
       });
 
       return NextResponse.json({
         success: true,
-        message: 'Password reset successfully. Hand this temporary password to the user.',
-        temporaryPassword: tempPassword,
+        message: emailDelivery.success ? 'A password setup link was emailed to the user.' : 'The account was secured, but the setup email could not be delivered. Retry after checking the mail settings.',
+        emailDelivery,
       });
     }
 

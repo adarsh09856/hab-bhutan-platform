@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic';
 import React, { useState, useEffect } from 'react';
 import { CRAFTS } from '@/lib/data';
 import { paymentProofViewUrl } from '@/lib/payment-proof-links';
-import { UserCheck, Search, CheckCircle, XCircle, Clock, Shield, AlertCircle, FileText, Plus, Edit2, Trash2, Copy, Check, CheckCircle2, Eye, KeyRound } from 'lucide-react';
+import { UserCheck, Search, CheckCircle, XCircle, Clock, Shield, AlertCircle, FileText, Plus, Edit2, Trash2, Eye, KeyRound } from 'lucide-react';
 
 const DZONGKHAGS = [
   'Thimphu', 'Paro', 'Punakha', 'Wangdue Phodrang', 'Chhukha', 'Haa', 'Samtse',
@@ -26,13 +26,6 @@ export default function AdminApplicationsPage() {
   const [rejectingApp, setRejectingApp] = useState<any | null>(null);
   const [deletingApp, setDeletingApp] = useState<any | null>(null);
   const [resettingMember, setResettingMember] = useState<any | null>(null);
-  const [approvedCredentials, setApprovedCredentials] = useState<{
-    name: string;
-    email: string;
-    temporaryPassword: string;
-    purpose: 'enrollment' | 'reset';
-  } | null>(null);
-  const [copied, setCopied] = useState(false);
 
   // Forms
   const [reviewNoteInput, setReviewNoteInput] = useState('');
@@ -190,18 +183,15 @@ export default function AdminApplicationsPage() {
 
       const data = await res.json();
       if (res.ok && data.success) {
-        setActionSuccess(`✓ Approved! New member enrolled: ${data.member?.name} (${data.member?.regNumber}).`);
-        setReviewNoteInput('');
-        if (data.tempCredentials) {
-          setApprovedCredentials({
-            name: data.member?.name || 'Artisan Member',
-            email: data.tempCredentials.email,
-            temporaryPassword: data.tempCredentials.temporaryPassword,
-            purpose: 'enrollment',
-          });
-          setCopied(false);
-        }
+        const email = data.application?.email || application.email;
         await loadApplications();
+        if (data.emailDelivery?.success) {
+          setActionSuccess(`✓ Approved and enrolled ${data.member?.name} (${data.member?.regNumber}). Password setup link sent to ${email}.`);
+        } else {
+          setActionSuccess(`✓ Approved and enrolled ${data.member?.name} (${data.member?.regNumber}).`);
+          setActionError(`The password setup email was not delivered${data.emailDelivery?.error ? `: ${data.emailDelivery.error}` : '.'} Fix the mail settings, then use Reset password to send a new link.`);
+        }
+        setReviewNoteInput('');
       } else {
         setActionError(data.error || 'Failed to approve application.');
       }
@@ -224,19 +214,17 @@ export default function AdminApplicationsPage() {
         body: JSON.stringify({ userId: resettingMember.memberUserId, action: 'RESET_PASSWORD' }),
       });
       const data = await response.json();
-      if (!response.ok || !data.success || !data.temporaryPassword) {
+      if (!response.ok || !data.success) {
         setActionError(data.error || 'Could not reset this member’s password.');
         return;
       }
-      setApprovedCredentials({
-        name: resettingMember.applicantName,
-        email: resettingMember.memberAccountEmail || resettingMember.email,
-        temporaryPassword: data.temporaryPassword,
-        purpose: 'reset',
-      });
-      setCopied(false);
+      const email = resettingMember.memberAccountEmail || resettingMember.email;
       setResettingMember(null);
-      setActionSuccess(`Temporary password generated for ${resettingMember.applicantName}.`);
+      if (data.emailDelivery?.success) {
+        setActionSuccess(`Password setup link sent to ${email}.`);
+      } else {
+        setActionError(`The account was secured, but its setup email was not delivered${data.emailDelivery?.error ? `: ${data.emailDelivery.error}` : '.'} Check Admin mail settings and retry.`);
+      }
     } catch (error: any) {
       setActionError(error.message || 'Network error resetting member password.');
     } finally {
@@ -926,85 +914,10 @@ export default function AdminApplicationsPage() {
               <div className="w-10 h-10 rounded-full bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300"><KeyRound className="w-5 h-5" /></div>
               <div><h3 id="reset-member-password-title" className="font-bold admin-title">Reset member password?</h3><p className="text-xs admin-muted">{resettingMember.applicantName} · {resettingMember.email}</p></div>
             </div>
-            <p className="text-sm admin-text">This generates a one-time temporary password, signs out existing sessions, and requires a new password at next login. The temporary password is shown once. Give it to the member through a secure channel.</p>
+            <p className="text-sm admin-text">This signs out existing sessions and emails a one-time secure link. The member sets a new password on HAB’s HTTPS page; no temporary password is shown or stored in the browser.</p>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setResettingMember(null)} disabled={submitting} className="px-4 py-2 admin-button-secondary border rounded-lg text-xs font-semibold">Cancel</button>
-              <button type="button" onClick={handleResetMemberPassword} disabled={submitting} className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold disabled:opacity-50">{submitting ? 'Resetting…' : 'Reset password'}</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Temporary Credentials Modal (shown once after enrollment or an explicit reset) */}
-      {approvedCredentials && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <div className="admin-modal rounded-xl max-w-md w-full p-6 shadow-2xl border admin-border space-y-4 animate-in fade-in zoom-in duration-150">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-300 flex-shrink-0">
-                <CheckCircle2 className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-bold admin-title text-base">{approvedCredentials.purpose === 'reset' ? 'Member Password Reset' : 'Application Approved & Member Enrolled'}</h3>
-                <p className="text-xs admin-muted">Temporary access credentials generated</p>
-              </div>
-            </div>
-
-            <div className="admin-panel rounded-lg p-3 border admin-border space-y-1.5 text-xs">
-              <div className="flex justify-between">
-                <span className="admin-muted font-medium">Applicant:</span>
-                <span className="font-semibold admin-title">{approvedCredentials.name}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="admin-muted font-medium">Login Email:</span>
-                <span className="font-mono admin-title font-semibold">{approvedCredentials.email}</span>
-              </div>
-            </div>
-
-            <div>
-              <label className="block font-semibold admin-text text-xs mb-1.5">
-                Temporary Password:
-              </label>
-              <div className="relative flex items-center">
-                <div className="w-full font-mono admin-panel border admin-border p-3 rounded-lg select-all admin-title font-bold text-sm tracking-wider break-all pr-24">
-                  {approvedCredentials.temporaryPassword}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(approvedCredentials.temporaryPassword);
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 2000);
-                  }}
-                  className="absolute right-2 px-2.5 py-1.5 admin-button-secondary border rounded text-xs font-semibold flex items-center gap-1 shadow-sm transition-all"
-                >
-                  {copied ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-emerald-300" />
-                      <span className="text-emerald-300 font-bold">Copied!</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5 admin-muted" />
-                      <span>Copy</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            <div className="p-3 bg-amber-500/15 border border-amber-500/30 rounded-lg text-xs text-amber-300 leading-relaxed">
-              <span className="font-bold block mb-0.5">Security Notice:</span>
-              This password will <strong className="underline">NOT</strong> be shown again. Share it with the member securely (SMS, WhatsApp, or phone call). They will be required to change it on their first login.
-            </div>
-
-            <div className="flex justify-end pt-2">
-              <button
-                type="button"
-                onClick={() => setApprovedCredentials(null)}
-                className="w-full sm:w-auto px-5 py-2 admin-button-primary text-xs font-bold rounded-lg shadow-sm transition-all"
-              >
-                Done
-              </button>
+              <button type="button" onClick={handleResetMemberPassword} disabled={submitting} className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold disabled:opacity-50">{submitting ? 'Sending…' : 'Email setup link'}</button>
             </div>
           </div>
         </div>

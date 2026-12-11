@@ -132,9 +132,26 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 4. Role & Portal Scoping
     const rolePermissions = (user.role.permissions as string[]) || [];
     const isStaffRole = canAccessAdminPortal(user.role.slug, rolePermissions);
+
+    if (user.mustChangePassword) {
+      await logAudit({
+        actorType: isStaffRole ? 'STAFF' : 'MEMBER',
+        actorId: user.id,
+        actorIdentifier: user.email,
+        actorIp: ip,
+        action: 'LOGIN_BLOCKED_PASSWORD_SETUP_REQUIRED',
+        entityType: 'User',
+        entityId: user.id,
+      });
+      return NextResponse.json(
+        { success: false, error: 'Set a new password using the secure link sent to your email. If it has expired, use Forgot password to request another link.' },
+        { status: 403 }
+      );
+    }
+
+    // 4. Role & Portal Scoping
 
     // Reject non-staff attempting to sign in via Staff Portal
     if (targetPortal === 'admin' && !isStaffRole) {

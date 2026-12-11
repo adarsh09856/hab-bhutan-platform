@@ -4,8 +4,7 @@ import bcrypt from 'bcryptjs';
 import prisma from '@/lib/prisma';
 import { requirePermission, getClientIp } from '@/lib/rbac';
 import { logAudit } from '@/lib/audit';
-import { sendMembershipStatusEmail } from '@/lib/email-service';
-import { getPublicAppOrigin } from '@/lib/public-app-origin';
+import { buildPasswordSetupUrl, sendMembershipStatusEmail } from '@/lib/email-service';
 import {
   getAllFallbackApplications,
   updateFallbackApplication,
@@ -16,9 +15,7 @@ import {
 export const dynamic = 'force-dynamic';
 
 function buildMemberActivationUrl(token: string) {
-  const url = new URL('/auth/reset-password', getPublicAppOrigin());
-  url.searchParams.set('token', token);
-  return url.toString();
+  return buildPasswordSetupUrl(token);
 }
 
 export async function GET(req: NextRequest) {
@@ -320,9 +317,8 @@ export async function PATCH(req: NextRequest) {
           throw new Error('Member role not found in system. Ensure roles are seeded.');
         }
 
-        // 3. Provision or link user account with secure activation token + temporary credentials
-        const tempPassword = crypto.randomBytes(9).toString('base64url');
-        const tempPasswordHash = bcrypt.hashSync(tempPassword, 10);
+        // 3. Provision or link the account with a one-time password setup token.
+        const unusablePasswordHash = bcrypt.hashSync(crypto.randomBytes(32).toString('hex'), 12);
         const activationToken = crypto.randomBytes(32).toString('hex');
         const activationTokenHash = crypto.createHash('sha256').update(activationToken).digest('hex');
         const activationTokenExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days onboarding link
@@ -338,7 +334,7 @@ export async function PATCH(req: NextRequest) {
           ? await tx.user.update({
               where: { id: existingUser.id },
               data: {
-                passwordHash: tempPasswordHash,
+                passwordHash: unusablePasswordHash,
                 mustChangePassword: true,
                 resetTokenHash: activationTokenHash,
                 resetTokenExpiry: activationTokenExpiry,
@@ -348,7 +344,7 @@ export async function PATCH(req: NextRequest) {
           : await tx.user.create({ data: {
             email: application.email,
             name: application.applicantName,
-            passwordHash: tempPasswordHash,
+            passwordHash: unusablePasswordHash,
             roleId: memberRole.id,
             status: 'ACTIVE',
             mustChangePassword: true,
@@ -377,7 +373,7 @@ export async function PATCH(req: NextRequest) {
           },
         });
 
-        return { updatedApp, newMember, user, tempPassword, activationToken };
+        return { updatedApp, newMember, user, activationToken };
       });
 
       // 5. Audit Logging (applicant approval + member creation + credential issuance)
@@ -441,18 +437,6 @@ export async function PATCH(req: NextRequest) {
         message: 'Application approved and member enterprise successfully enrolled.',
         application: result.updatedApp,
         member: result.newMember,
-        activation: {
-          email: result.user.email,
-          activationToken: result.activationToken,
-          activationLink,
-          validDays: 7,
-        },
-        tempCredentials: {
-          email: result.user.email,
-          temporaryPassword: result.tempPassword,
-          activationToken: result.activationToken,
-          activationLink,
-        },
         emailDelivery: emailResult,
       });
     }

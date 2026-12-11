@@ -35,6 +35,7 @@ export async function POST(req: NextRequest) {
         resetTokenHash: tokenHash,
         resetTokenExpiry: { gt: now },
       },
+      include: { role: true },
     });
 
     if (!user) {
@@ -59,7 +60,7 @@ export async function POST(req: NextRequest) {
     });
 
     await logAudit({
-      actorType: 'STAFF',
+      actorType: user.role.slug === 'member' ? 'MEMBER' : 'STAFF',
       actorId: user.id,
       actorIdentifier: user.email,
       actorIp: ip,

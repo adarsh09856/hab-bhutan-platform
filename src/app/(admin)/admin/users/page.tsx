@@ -12,8 +12,6 @@ import {
   UserX, 
   UserCheck, 
   RefreshCw, 
-  Copy, 
-  Check, 
   AlertCircle,
   Clock,
   Shield,
@@ -74,9 +72,9 @@ export default function AdminUsersPage() {
 
   // Password Reset Modal / Dialog
   const [resetModalData, setResetModalData] = useState<{
-    user: UserRecord | null;
-    tempPassword?: string;
-    copied?: boolean;
+    user: UserRecord;
+    delivered: boolean;
+    message: string;
   } | null>(null);
   const [resetting, setResetting] = useState(false);
 
@@ -173,7 +171,12 @@ export default function AdminUsersPage() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setResetModalData({ user, tempPassword: data.temporaryPassword, copied: false });
+        setResetModalData({
+          user,
+          delivered: data.emailDelivery?.success === true,
+          message: data.message || 'Password setup email processed.',
+        });
+        await loadData();
       } else {
         alert(data.error || 'Failed to reset password.');
       }
@@ -586,29 +589,12 @@ export default function AdminUsersPage() {
                 <KeyRound className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-900">Temporary Password Generated</h3>
+                <h3 className="text-base font-bold text-slate-900">{resetModalData.delivered ? 'Password setup link sent' : 'Password setup email not sent'}</h3>
                 <p className="text-xs text-slate-500">For {resetModalData.user?.email}</p>
               </div>
             </div>
 
-            <p className="text-xs text-slate-600 leading-relaxed">
-              The user&apos;s previous sessions have been invalidated. Hand this temporary password to the user. They will be prompted to choose a new password on their next login.
-            </p>
-
-            {/* Password Box */}
-            <div className="p-3.5 rounded-xl bg-slate-100 border border-slate-300 flex items-center justify-between gap-2 font-mono text-sm text-slate-950">
-              <span className="select-all font-bold">{resetModalData.tempPassword}</span>
-              <button
-                onClick={() => {
-                  navigator.clipboard.writeText(resetModalData.tempPassword || '');
-                  setResetModalData({ ...resetModalData, copied: true });
-                }}
-                className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 shadow-2xs transition-colors"
-                title="Copy Password"
-              >
-                {resetModalData.copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
-              </button>
-            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">{resetModalData.message} Existing sessions were signed out. If delivery failed, check the Admin mail settings and try again.</p>
 
             <div className="pt-2 flex justify-end">
               <GlassButton

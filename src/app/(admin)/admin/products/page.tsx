@@ -637,7 +637,7 @@ export default function AdminProductsPage() {
                           }
                           size="sm"
                         >
-                          {p.status}
+                          {p.status === 'PENDING_APPROVAL' ? 'Pending review' : p.status}
                         </AdminBadge>
                       </td>
                       <td className="py-3 px-4 text-right space-x-2">
@@ -1016,6 +1016,7 @@ export default function AdminProductsPage() {
                   className="w-full admin-input border rounded-lg px-3 py-2"
                 >
                   <option value="PUBLISHED">Published (Visible in Shop)</option>
+                  <option value="PENDING_APPROVAL">Pending review</option>
                   <option value="DRAFT">Draft</option>
                   <option value="ARCHIVED">Archived (Safe for past orders)</option>
                 </select>

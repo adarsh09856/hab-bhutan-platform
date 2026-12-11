@@ -14,6 +14,7 @@ export async function verifyToken(token: string): Promise<SessionUser | null> {
   try {
     const { payload } = await jwtVerify(token, JWT_SECRET);
     const user = payload.user as SessionUser;
+    if (!user || user.mustChangePassword) return null;
     if (user) {
       user.userId = user.id;
     }
@@ -91,10 +92,19 @@ export async function getSessionUser(req: NextRequest): Promise<SessionUser | nu
   try {
     const { payload } = await jwtVerify(token, JWT_SECRET);
     const user = payload.user as SessionUser;
-    if (user) {
-      user.userId = user.id;
-    }
-    return user || null;
+    if (!user || user.mustChangePassword) return null;
+    const currentAccount = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { status: true, sessionVersion: true, mustChangePassword: true },
+    });
+    if (
+      !currentAccount ||
+      currentAccount.status !== 'ACTIVE' ||
+      currentAccount.mustChangePassword ||
+      user.sessionVersion !== currentAccount.sessionVersion
+    ) return null;
+    user.userId = user.id;
+    return user;
   } catch {
     return null;
   }

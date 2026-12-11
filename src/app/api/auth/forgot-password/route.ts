@@ -4,16 +4,9 @@ import prisma from '@/lib/prisma';
 import { getClientIp } from '@/lib/rbac';
 import { logAudit } from '@/lib/audit';
 import { checkDurableRateLimit } from '@/lib/rate-limit';
-import { sendEmail } from '@/lib/email-service';
-import { getPublicAppOrigin } from '@/lib/public-app-origin';
+import { buildPasswordSetupUrl, sendPasswordSetupLinkEmail } from '@/lib/email-service';
 
 export const dynamic = 'force-dynamic';
-
-function buildPasswordResetUrl(token: string) {
-  const url = new URL('/auth/reset-password', getPublicAppOrigin());
-  url.searchParams.set('token', token);
-  return url.toString();
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -68,12 +61,12 @@ export async function POST(req: NextRequest) {
         entityId: user.id,
         details: { expiryMinutes: 60 },
       });
-      const resetUrl = buildPasswordResetUrl(rawToken);
-      await sendEmail({
+      await sendPasswordSetupLinkEmail({
         to: user.email,
-        subject: 'Reset your HAB password',
-        body: `Use this link to choose a new password: ${resetUrl}\n\nThe link expires in one hour. If you did not request a password reset, you can ignore this email.`,
-        templateKey: 'password_reset', auditEntityType: 'User', auditEntityId: user.id,
+        token: rawToken,
+        expiresInHours: 1,
+        auditEntityType: 'User',
+        auditEntityId: user.id,
       }).catch(() => {});
     }
 
@@ -83,7 +76,7 @@ export async function POST(req: NextRequest) {
       message: 'If this email belongs to an active account, you will receive a password reset link. If it does not arrive, contact HAB.',
       // Expose resetToken for automated test suite when running in development/test
       ...(process.env.NODE_ENV !== 'production' || process.env.ENABLE_TEST_TOKENS === 'true'
-        ? { testToken: rawToken, ...(rawToken ? { testResetUrl: buildPasswordResetUrl(rawToken) } : {}) }
+        ? { testToken: rawToken, ...(rawToken ? { testResetUrl: buildPasswordSetupUrl(rawToken) } : {}) }
         : {}),
     });
   } catch (err: any) {
