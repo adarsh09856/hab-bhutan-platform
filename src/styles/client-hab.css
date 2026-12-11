@@ -1095,7 +1095,8 @@ a.card:hover{color:inherit;border-color:var(--ink)}
 .newsaside__block--dark{background:var(--accent);border-color:var(--accent);color:var(--accent-body)}
 .newsaside__title{font-family:var(--ui);font-weight:700;font-size:var(--t-card-m);margin:0 0 12px}
 .newsaside__title--light{color:var(--on-dark)}
-.newsaside__body{font-size:14.5px;line-height:1.55;color:var(--accent-body);margin:0 0 16px}
+.newsaside__body{font-size:14.5px;line-height:1.55;color:var(--ink-2);margin:0 0 16px}
+.newsaside__block--dark .newsaside__body{color:var(--accent-body)}
 .eventrow{display:flex;gap:14px;padding:13px 0;border-top:1px solid var(--line-soft)}
 .eventrow:first-child{border-top:0;padding-top:0}
 .eventrow__date{
