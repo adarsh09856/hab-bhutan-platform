@@ -8,17 +8,22 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
   const category = normalizeNewsCategory(req.nextUrl.searchParams.get('category'));
+  const cardsView = req.nextUrl.searchParams.get('view') === 'cards';
+  const requestedLimit = Number(req.nextUrl.searchParams.get('limit'));
+  const articleLimit = cardsView && Number.isInteger(requestedLimit) && requestedLimit > 0
+    ? Math.min(requestedLimit, 20)
+    : null;
   try {
     const [dbArticles, dbEventRecords, dbCalendarEvents, siteSettings] = await Promise.all([
       prisma.newsArticle.findMany({
         where: { isPublished: true },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       }),
-      prisma.eventRecord.findMany({
+      cardsView ? Promise.resolve([]) : prisma.eventRecord.findMany({
         where: { isActive: true },
         orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
       }),
-      prisma.calendarEvent.findMany({
+      cardsView ? Promise.resolve([]) : prisma.calendarEvent.findMany({
         orderBy: { createdAt: 'asc' },
       }),
       prisma.siteSetting.findUnique({ where: { id: 'default' }, select: { trustBadges: true } }),
@@ -123,15 +128,37 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    const res = NextResponse.json({
-      success: true,
-      articles,
-      news: articles,
-      events,
-      categories,
-      subCategories,
-      categoryIntros,
-    });
+    const articleCards = articles.map((article: any) => ({
+      id: article.id,
+      slug: article.slug,
+      kind: article.kind,
+      kindDz: article.kindDz,
+      subCategory: article.subCategory,
+      title: article.title,
+      titleDz: article.titleDz,
+      dateString: article.dateString,
+      date: article.date,
+      published_at: article.published_at,
+      blurb: article.blurb,
+      blurbDz: article.blurbDz,
+      image_path: article.image_path,
+      imageUrl: article.imageUrl,
+    }));
+    const res = cardsView
+      ? NextResponse.json({
+          success: true,
+          articles: articleLimit ? articleCards.slice(0, articleLimit) : articleCards,
+          ...(articleLimit ? {} : { categories, subCategories, categoryIntros }),
+        })
+      : NextResponse.json({
+          success: true,
+          articles,
+          news: articles,
+          events,
+          categories,
+          subCategories,
+          categoryIntros,
+        });
     res.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
     res.headers.set('Pragma', 'no-cache');
     res.headers.set('Expires', '0');

@@ -386,7 +386,7 @@ export default function HomePageClient({
       .catch(() => setProgrammesState('error'));
 
     // G. News from Admin
-    if (!initialNews) fetch('/api/news', { cache: 'no-store' })
+    if (!initialNews) fetch('/api/news?view=cards&limit=4', { cache: 'no-store' })
       .then(async (r) => {
         const data = await r.json();
         if (!r.ok || data?.success === false) throw new Error('News unavailable');

@@ -25,7 +25,7 @@ export default function NewsListing({ category }: { category?: NewsNoticeCategor
     setNewsList([]);
     setSelectedKind('');
     setSelectedSubCategory('');
-    fetch(category ? `/api/news?category=${encodeURIComponent(category)}` : '/api/news', { cache: 'no-store' })
+    fetch(category ? `/api/news?view=cards&category=${encodeURIComponent(category)}` : '/api/news?view=cards', { cache: 'no-store' })
       .then(async (r) => {
         const data = await r.json();
         if (!r.ok || data?.success === false) throw new Error('News unavailable');
