@@ -1,7 +1,5 @@
 import type { Metadata } from 'next';
-import OutletsBrowser from '@/components/public/OutletsBrowser';
-import SectionEditBadge from '@/components/public/SectionEditBadge';
-import { getPublicTraderSearchData } from '@/lib/public-traders';
+import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,20 +10,7 @@ export const metadata: Metadata = {
 
 export default async function TradersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q = '' } = await searchParams;
-  const traderData = await getPublicTraderSearchData(q);
-
-  return (
-    <div className="relative">
-      <SectionEditBadge label="Trader Directory" studioHref="/admin/traders" sectionType="outlets" />
-      <OutletsBrowser
-        initialOutlets={[]}
-        initialTraders={traderData.traders}
-        tradersUnavailable={traderData.tradersUnavailable}
-        clusters={[]}
-        initialQuery={q}
-        searchResultsOnly
-        directoryMode="traders"
-      />
-    </div>
-  );
+  const params = new URLSearchParams({ directory: '1' });
+  if (q.trim()) params.set('q', q.trim());
+  redirect(`/outlets?${params.toString()}`);
 }

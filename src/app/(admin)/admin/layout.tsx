@@ -253,9 +253,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         { label: 'Dues & Renewals', href: '/admin/membership-settings', icon: CreditCard },
         { label: 'Craft Traditions (13)', href: '/admin/crafts', icon: Palette },
         { label: 'Artisans & Awards', href: '/admin/honours', icon: Award },
-        // Temporarily hidden from navigation at HAB's request. Keep the route,
-        // API and saved trader records intact for a future re-enable.
-        // { label: 'Traders & Shops', href: '/admin/traders', icon: Store },
+        { label: 'Traders & Shops', href: '/admin/traders', icon: Store },
         { label: 'Outlets & Artisan Clusters', href: '/admin/clusters-outlets', icon: Store },
       ],
     },
