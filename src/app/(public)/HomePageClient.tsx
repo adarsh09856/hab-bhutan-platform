@@ -547,7 +547,8 @@ export default function HomePageClient({
     const query = memberSearchTerm.trim();
     const params = new URLSearchParams();
     if (query) params.set('q', query);
-    router.push(query ? `/traders?${params.toString()}` : '/traders');
+    const directoryUrl = query ? `/outlets?directory=1&${params.toString()}` : '/outlets?directory=1';
+    router.push(directoryUrl);
   };
 
   const handleMoveSection = async (sectionId: string, direction: 'up' | 'down') => {
