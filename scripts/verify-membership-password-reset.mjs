@@ -29,10 +29,14 @@ const permissions = ['applications:view', 'users:edit'];
 const roleSlug = `codex_member_reset_${suffix.replace(/[^a-z0-9]/gi, '_')}`;
 const cidNumber = String(Date.now()).slice(-11);
 let role;
+let memberRole;
 let actor;
 let memberUser;
 let member;
 let application;
+let approvalApplication;
+let approvalUser;
+let approvalMember;
 let trader;
 
 function assert(condition, message) {
@@ -103,7 +107,8 @@ try {
   assert(unrelatedTraderResults.ok && !unrelatedTraderHtml.includes(trader.shopName), 'Trader search included a record that did not match the query.');
   assert(!traderHtml.includes('traderDirectorySearch'), 'The trader result page unexpectedly rendered a duplicate search box.');
 
-  role = await prisma.role.create({ data: { name: 'Temporary member password reset verification', slug: roleSlug, permissions } });
+  role = await prisma.role.create({ data: { name: 'Temporary member password reset verification', slug: roleSlug, permissions: [...permissions, 'applications:approve'] } });
+  memberRole = await prisma.role.create({ data: { name: 'Temporary member verification role', slug: 'member', permissions: [] } });
   actor = await prisma.user.create({
     data: { email: `codex-reset-actor-${suffix}@example.invalid`, name: 'Temporary Reset Test Actor', passwordHash: 'not-used', roleId: role.id },
   });
@@ -114,10 +119,10 @@ try {
       email: `codex-reset-member-${suffix}@example.invalid`,
       name: 'Temporary Enrolled Member',
       passwordHash: bcrypt.hashSync('old-test-password', 12),
-      roleId: role.id,
+      roleId: memberRole.id,
     },
   });
-  const staleMemberToken = await createToken(memberUser, role);
+  const staleMemberToken = await createToken(memberUser, memberRole);
   member = await prisma.member.create({
     data: {
       name: 'Temporary Enrolled Member',
@@ -152,6 +157,31 @@ try {
   assert(listed.response.ok && listedApplication?.memberUserId === memberUser.id, 'Approved membership list did not resolve its verified enrolled user account.');
   assert(listedApplication.memberAccountEmail === memberUser.email, 'Membership list did not expose the enrolled account email.');
 
+  approvalApplication = await prisma.membershipApplication.create({
+    data: {
+      applicantName: 'Temporary Approval Link Member',
+      email: `codex-approval-${suffix}@example.invalid`,
+      phone: '+975-17000001',
+      cidNumber: String(Date.now() + 1).slice(-11),
+      craftKey: craft.key,
+      dzongkhag: 'Thimphu',
+      villageGewog: 'Isolated approval verification',
+      yearsPractising: 2,
+      planTier: 'ACTIVE_SECTOR_MEMBER',
+      status: 'PENDING',
+    },
+  });
+  const approval = await request('/api/admin/applications', token, {
+    method: 'PATCH',
+    body: JSON.stringify({ id: approvalApplication.id, status: 'APPROVED' }),
+  });
+  assert(approval.response.ok && approval.body.success, `Member approval failed: ${approval.body.error || approval.response.status}.`);
+  assert(!approval.body.activationToken && !approval.body.activationLink && !approval.body.resetToken && !approval.body.tempCredentials, 'Member approval exposed a bearer token or password in its API response.');
+  approvalUser = await prisma.user.findUnique({ where: { email: approvalApplication.email } });
+  approvalMember = approvalUser ? await prisma.member.findUnique({ where: { userId: approvalUser.id } }) : null;
+  assert(approvalUser?.mustChangePassword && Boolean(approvalUser.resetTokenHash) && approvalUser.resetTokenExpiry > new Date(), 'Approval did not provision a secure, expiring one-time password setup token.');
+  assert(approvalMember?.status === 'VERIFIED', 'Approval did not create a verified member profile.');
+
   const setupToken = randomBytes(32).toString('hex');
   await prisma.user.update({
     where: { id: memberUser.id },
@@ -174,7 +204,7 @@ try {
   memberUser = await prisma.user.findUnique({ where: { id: memberUser.id } });
   assert(memberUser?.mustChangePassword === false && !memberUser?.resetTokenHash, 'Password setup did not clear the forced-reset state and one-time token.');
   assert(bcrypt.compareSync('NewTestPassword9', memberUser.passwordHash), 'Password setup did not save the selected password.');
-  const memberSessionToken = await createToken(memberUser, role);
+  const memberSessionToken = await createToken(memberUser, memberRole);
   const productSubmission = await request('/api/member/products', memberSessionToken, {
     method: 'POST',
     body: JSON.stringify({
@@ -218,7 +248,7 @@ try {
   const staleMemberProductAttempt = await request('/api/member/products', staleMemberToken);
   assert(staleMemberProductAttempt.response.status === 401, `A pre-reset member session still accessed products (HTTP ${staleMemberProductAttempt.response.status}).`);
 
-  const forcedPasswordSession = await createToken(memberUser, role, true);
+  const forcedPasswordSession = await createToken(memberUser, memberRole, true);
   const forcedPasswordAccess = await request('/api/member/products', forcedPasswordSession);
   assert(forcedPasswordAccess.response.status === 401, `A forced-password session accessed the member API (HTTP ${forcedPasswordAccess.response.status}).`);
 
@@ -229,10 +259,12 @@ try {
 } finally {
   if (member) await prisma.product.deleteMany({ where: { makerMemberId: member.id } }).catch(() => {});
   if (trader) await prisma.traderRecord.deleteMany({ where: { id: trader.id } }).catch(() => {});
-  if (application) await prisma.membershipApplication.deleteMany({ where: { id: application.id } }).catch(() => {});
+  if (approvalMember) await prisma.member.deleteMany({ where: { id: approvalMember.id } }).catch(() => {});
   if (member) await prisma.member.deleteMany({ where: { id: member.id } }).catch(() => {});
-  const testUserIds = [actor?.id, memberUser?.id].filter(Boolean);
-  const testEntityIds = [application?.id, memberUser?.id].filter(Boolean);
+  if (approvalApplication) await prisma.membershipApplication.deleteMany({ where: { id: approvalApplication.id } }).catch(() => {});
+  if (application) await prisma.membershipApplication.deleteMany({ where: { id: application.id } }).catch(() => {});
+  const testUserIds = [actor?.id, memberUser?.id, approvalUser?.id].filter(Boolean);
+  const testEntityIds = [application?.id, approvalApplication?.id, memberUser?.id, approvalUser?.id, member?.id, approvalMember?.id].filter(Boolean);
   if (testUserIds.length || testEntityIds.length) {
     await prisma.auditLog.deleteMany({
       where: {
@@ -244,7 +276,9 @@ try {
     }).catch(() => {});
   }
   if (memberUser) await prisma.user.deleteMany({ where: { id: memberUser.id } }).catch(() => {});
+  if (approvalUser) await prisma.user.deleteMany({ where: { id: approvalUser.id } }).catch(() => {});
   if (actor) await prisma.user.deleteMany({ where: { id: actor.id } }).catch(() => {});
   if (role) await prisma.role.deleteMany({ where: { id: role.id } }).catch(() => {});
+  if (memberRole) await prisma.role.deleteMany({ where: { id: memberRole.id } }).catch(() => {});
   await prisma.$disconnect();
 }
