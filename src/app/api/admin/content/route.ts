@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
     ]);
 
     const newsMapped = news.map((n: any) => {
-      let image_path = '';
+      let image_path = typeof n.imageUrl === 'string' ? n.imageUrl.trim() : '';
       let cleanContent = n.content || '';
       if (cleanContent.includes('<!-- HAB_COVER_IMAGE:')) {
         const match = cleanContent.match(/<!-- HAB_COVER_IMAGE:\s*(.*?)\s*-->/);
