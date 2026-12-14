@@ -53,11 +53,13 @@ export default function HomePageClient({
   initialSettings = {},
   initialHeroSlides = [],
   initialNews = null,
+  initialPublications = null,
   initialSettingsLoaded = false,
   initialHeroSlidesLoaded = false,
 }: {
   initialSettings?: Record<string, any>;
   initialHeroSlides?: HeroSlide[];
+  initialPublications?: Array<{ id: string; title: string; kind: string; metaDetails: string; fileUrl: string | null }> | null;
   initialNews?: Array<{ id: string; slug: string; title: string; kind: string; blurb: string; date: string; image_path: string }> | null;
   initialSettingsLoaded?: boolean;
   initialHeroSlidesLoaded?: boolean;
@@ -185,8 +187,11 @@ export default function HomePageClient({
   const [events, setEvents] = useState<any[]>([]);
   const [eventsState, setEventsState] = useState<'loading' | 'ready' | 'error'>('loading');
 
-  const [publications, setPublications] = useState<any[]>([]);
-  const [publicationsState, setPublicationsState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [publications, setPublications] = useState<any[]>(() => (initialPublications ?? []).map((publication, index) => ({
+    ...publication,
+    kind: initialSettings.publicationCategoryOverrides?.[index]?.text || publication.kind || 'Publication',
+  })));
+  const [publicationsState, setPublicationsState] = useState<'loading' | 'ready' | 'error'>(initialPublications ? 'ready' : 'loading');
 
   const [memberSearchTerm, setMemberSearchTerm] = useState('');
   const [liveEditorOpen, setLiveEditorOpen] = useState(false);
@@ -457,7 +462,7 @@ export default function HomePageClient({
         })
         .catch(() => setPublicationsState('error'));
     };
-    loadPublications();
+    if (!initialPublications) loadPublications();
 
     // J. Crafts from Admin
     fetch('/api/crafts', { cache: 'no-store' })

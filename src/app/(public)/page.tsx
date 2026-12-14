@@ -2,6 +2,7 @@ import prisma from '@/lib/prisma';
 import { CLIENT_VERBATIM, publishedHeroParagraph, publishedHeroSecondaryText } from '@/lib/data';
 import { CARD_PAYMENT_UNAVAILABLE_COPY, removeUnavailableCardClaim } from '@/lib/payment-display';
 import { publicNewsArticles } from '@/lib/public-news-articles';
+import { listPublicPublications } from '@/lib/public-publications';
 import HomePageClient from './HomePageClient';
 
 export const dynamic = 'force-dynamic';
@@ -138,6 +139,9 @@ function homepageSettings(setting: any, publicOutletCount: number | null) {
 }
 
 export default async function HomePage() {
+  const publicationsQuery = listPublicPublications(true)
+    .then(items => items.slice(0, 4).map(({ id, title, kind, metaDetails, fileUrl }) => ({ id, title, kind, metaDetails, fileUrl })))
+    .catch(() => null);
   const newsQuery = prisma.newsArticle.findMany({
     where: { isPublished: true },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -201,6 +205,7 @@ export default async function HomePage() {
       initialSettings={initialSettings}
       initialHeroSlides={initialHeroSlides}
       initialNews={initialNews}
+      initialPublications={await publicationsQuery}
       initialSettingsLoaded={initialSettingsLoaded}
       initialHeroSlidesLoaded={initialHeroSlidesLoaded}
     />
