@@ -319,11 +319,11 @@ export default async function HomePage() {
   })) ?? null;
   const initialOutlets = (await outletsQuery)?.map(outlet => ({
     ...outlet,
-    image_path: initialSettings.outletCardImageOverrides?.[outlet.key] || outlet.imageUrl || '/assets/photos/image-unavailable.svg',
+    image_path: (initialSettings.outletCardImageOverrides as Record<string, string> | undefined)?.[outlet.key] || outlet.imageUrl || '/assets/photos/image-unavailable.svg',
   })) ?? null;
   const initialClusters = (await clustersQuery)?.map(cluster => ({
     ...cluster,
-    image_path: initialSettings.clusterCardImageOverrides?.[cluster.key] || cluster.image_path,
+    image_path: (initialSettings.clusterCardImageOverrides as Record<string, string> | undefined)?.[cluster.key] || cluster.image_path,
   })) ?? null;
 
   return (
