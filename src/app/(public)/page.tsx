@@ -5,6 +5,8 @@ import { publicNewsArticles } from '@/lib/public-news-articles';
 import { listPublicPublications } from '@/lib/public-publications';
 import { resolveCraftPhoto } from '@/lib/craft-photo-fallbacks';
 import { unpackPublicOutlet } from '@/lib/public-outlets';
+import { normalizeProductImages } from '@/lib/product-image-fallbacks';
+import { PUBLIC_PRODUCT_CARD_MAKER_SELECT, toPublicProductCardMaker } from '@/lib/public-product-maker';
 import HomePageClient from './HomePageClient';
 
 export const dynamic = 'force-dynamic';
@@ -169,6 +171,48 @@ export default async function HomePage() {
     description: p.description,
     url: `/programmes/${p.ref || 'a'}`,
   }))).catch(() => null);
+  const productsQuery = prisma.product.findMany({
+    where: {
+      status: 'PUBLISHED',
+      AND: [
+        { NOT: { code: { startsWith: 'SKU-TEST-', mode: 'insensitive' } } },
+        { NOT: { name: { contains: 'Automated Test', mode: 'insensitive' } } },
+      ],
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 24,
+    select: {
+      id: true, code: true, slug: true, name: true, priceUSD: true,
+      craftKey: true, images: true, stock: true, availability: true, createdAt: true,
+      craft: { select: { name: true } },
+      maker: { select: PUBLIC_PRODUCT_CARD_MAKER_SELECT },
+    },
+  }).then(products => {
+    const recent: typeof products = [];
+    const older: typeof products = [];
+    const recentCutoff = Date.now() - 15 * 24 * 60 * 60 * 1000;
+    for (const product of products) {
+      (product.createdAt.getTime() >= recentCutoff ? recent : older).push(product);
+    }
+    for (let index = older.length - 1; index > 0; index--) {
+      const randomIndex = Math.floor(Math.random() * (index + 1));
+      [older[index], older[randomIndex]] = [older[randomIndex], older[index]];
+    }
+    return [...recent, ...older].map(product => ({
+      id: product.id,
+      code: product.code,
+      slug: product.slug,
+      name: product.name,
+      priceUSD: product.priceUSD,
+      price: product.priceUSD,
+      craftKey: product.craftKey,
+      craft_name: (product.craft?.name || product.craftKey).toUpperCase(),
+      stock: product.stock,
+      availability: product.availability,
+      maker: toPublicProductCardMaker(product.maker),
+      image_path: normalizeProductImages(product.code, product.craftKey, product.images).imageUrl,
+    }));
+  }).catch(() => null);
   const [settingResult, slidesResult, outletCountResult] = await Promise.allSettled([
     prisma.siteSetting.findUnique({ where: { id: 'default' } }),
     prisma.heroSlide.findMany({
@@ -221,6 +265,7 @@ export default async function HomePage() {
       initialCrafts={await craftsQuery}
       initialOutlets={await outletsQuery}
       initialProgrammes={await programmesQuery}
+      initialProducts={await productsQuery}
       initialSettingsLoaded={initialSettingsLoaded}
       initialHeroSlidesLoaded={initialHeroSlidesLoaded}
     />

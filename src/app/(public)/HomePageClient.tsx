@@ -57,6 +57,7 @@ export default function HomePageClient({
   initialCrafts = null,
   initialOutlets = null,
   initialProgrammes = null,
+  initialProducts = null,
   initialSettingsLoaded = false,
   initialHeroSlidesLoaded = false,
 }: {
@@ -65,6 +66,7 @@ export default function HomePageClient({
   initialCrafts?: Array<{ key: string; name: string; english: string; description: string; bannerUrl: string | null }> | null;
   initialOutlets?: any[] | null;
   initialProgrammes?: any[] | null;
+  initialProducts?: any[] | null;
   initialPublications?: Array<{ id: string; title: string; kind: string; metaDetails: string; fileUrl: string | null }> | null;
   initialNews?: Array<{ id: string; slug: string; title: string; kind: string; blurb: string; date: string; image_path: string }> | null;
   initialSettingsLoaded?: boolean;
@@ -142,9 +144,9 @@ export default function HomePageClient({
     ...initialSettings,
   });
 
-  const [productsState, setProductsState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [productsState, setProductsState] = useState<'loading' | 'ready' | 'error'>(initialProducts ? 'ready' : 'loading');
 
-  const [allProductsPool, setAllProductsPool] = useState<any[]>([]);
+  const [allProductsPool, setAllProductsPool] = useState<any[]>(initialProducts ?? []);
   const [productOffset, setProductOffset] = useState(0);
 
   const [allOutletsPool, setAllOutletsPool] = useState<any[]>(initialOutlets ?? []);
@@ -289,7 +291,7 @@ export default function HomePageClient({
     if (!initialSettingsLoaded) loadSiteSettings();
 
     // C. Products from Admin (up to 24 products for continuous 5-second dynamic rotation)
-    fetch('/api/products?limit=24', { cache: 'no-store' })
+    if (!initialProducts) fetch('/api/products?limit=24', { cache: 'no-store' })
       .then((r) => {
         if (!r.ok) throw new Error('Product catalogue unavailable');
         return r.json();
@@ -858,6 +860,8 @@ export default function HomePageClient({
                     <img
                       src={productCardImageUrl(productImg)}
                       alt={productImg === '/images/crafts/thagzo.jpg' ? 'Illustrative photograph of Bhutanese weaving' : p.name}
+                      loading="lazy"
+                      decoding="async"
                       style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/assets/photos/image-unavailable.svg'; }}
                     />
