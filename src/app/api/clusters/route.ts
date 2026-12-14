@@ -1,25 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { clusterImages } from '@/lib/reference-images';
+import { unpackPublicCluster } from '@/lib/public-clusters';
 
 export const dynamic = 'force-dynamic';
-
-function unpackCluster(cluster: any) {
-  if (!cluster) return cluster;
-  let visitorNote = cluster.visitorNote || cluster.visitor_note || '';
-  let imageUrl = cluster.imageUrl || null;
-  const match = visitorNote.match(/<!--\s*HAB_IMAGE:\s*(.*?)\s*-->/);
-  if (match) {
-    imageUrl = match[1].trim();
-    visitorNote = visitorNote.replace(/<!--\s*HAB_IMAGE:\s*[\s\S]*?-->/g, '').trim();
-  }
-  return {
-    ...cluster,
-    visitorNote: visitorNote || null,
-    visitor_note: visitorNote || null,
-    imageUrl: imageUrl || clusterImages[cluster.key] || null,
-  };
-}
 
 export async function GET(req: NextRequest) {
   try {
@@ -31,7 +14,7 @@ export async function GET(req: NextRequest) {
         where: { key },
       });
       if (cluster) {
-        return NextResponse.json({ success: true, cluster: unpackCluster(cluster) });
+        return NextResponse.json({ success: true, cluster: unpackPublicCluster(cluster) });
       }
       return NextResponse.json({ success: true, cluster: null });
     }
@@ -40,7 +23,7 @@ export async function GET(req: NextRequest) {
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     });
 
-    const res = NextResponse.json({ success: true, clusters: clusters.map(unpackCluster) });
+    const res = NextResponse.json({ success: true, clusters: clusters.map(unpackPublicCluster) });
     res.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
     res.headers.set('Pragma', 'no-cache');
     res.headers.set('Expires', '0');

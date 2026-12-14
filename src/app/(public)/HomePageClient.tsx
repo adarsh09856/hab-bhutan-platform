@@ -58,6 +58,10 @@ export default function HomePageClient({
   initialOutlets = null,
   initialProgrammes = null,
   initialProducts = null,
+  initialClusters = null,
+  initialMasters = null,
+  initialEvents = null,
+  initialSupportPillars = null,
   initialSettingsLoaded = false,
   initialHeroSlidesLoaded = false,
 }: {
@@ -67,6 +71,10 @@ export default function HomePageClient({
   initialOutlets?: any[] | null;
   initialProgrammes?: any[] | null;
   initialProducts?: any[] | null;
+  initialClusters?: any[] | null;
+  initialMasters?: any[] | null;
+  initialEvents?: any[] | null;
+  initialSupportPillars?: any[] | null;
   initialPublications?: Array<{ id: string; title: string; kind: string; metaDetails: string; fileUrl: string | null }> | null;
   initialNews?: Array<{ id: string; slug: string; title: string; kind: string; blurb: string; date: string; image_path: string }> | null;
   initialSettingsLoaded?: boolean;
@@ -154,8 +162,8 @@ export default function HomePageClient({
   const [outletOffset, setOutletOffset] = useState(0);
 
   const [outletsState, setOutletsState] = useState<'loading' | 'ready' | 'error'>(initialOutlets ? 'ready' : 'loading');
-  const [clusters, setClusters] = useState<any[]>([]);
-  const [clustersState, setClustersState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [clusters, setClusters] = useState<any[]>(initialClusters ?? []);
+  const [clustersState, setClustersState] = useState<'loading' | 'ready' | 'error'>(initialClusters ? 'ready' : 'loading');
 
   const displayedProducts = React.useMemo(() => {
     const pool = allProductsPool;
@@ -177,11 +185,11 @@ export default function HomePageClient({
     return Array.from({ length: count }, (_, index) => pool[(outletOffset + index) % pool.length]);
   }, [allOutletsPool, outletOffset, punakhaOutlet?.key]);
 
-  const [masters, setMasters] = useState<any[]>([]);
-  const [mastersState, setMastersState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [masters, setMasters] = useState<any[]>(initialMasters ?? []);
+  const [mastersState, setMastersState] = useState<'loading' | 'ready' | 'error'>(initialMasters ? 'ready' : 'loading');
 
-  const [supportPillars, setSupportPillars] = useState<any[]>([]);
-  const [supportPillarsState, setSupportPillarsState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [supportPillars, setSupportPillars] = useState<any[]>(initialSupportPillars ?? []);
+  const [supportPillarsState, setSupportPillarsState] = useState<'loading' | 'ready' | 'error'>(initialSupportPillars ? 'ready' : 'loading');
 
   const [craftsList, setCraftsList] = useState<any[]>(initialCrafts ?? []);
   const [craftsState, setCraftsState] = useState<'loading' | 'ready' | 'error'>(initialCrafts ? 'ready' : 'loading');
@@ -192,8 +200,8 @@ export default function HomePageClient({
   const [news, setNews] = useState<any[]>(initialNews ?? []);
   const [newsState, setNewsState] = useState<'loading' | 'ready' | 'error'>(initialNews ? 'ready' : 'loading');
 
-  const [events, setEvents] = useState<any[]>([]);
-  const [eventsState, setEventsState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [events, setEvents] = useState<any[]>(initialEvents ?? []);
+  const [eventsState, setEventsState] = useState<'loading' | 'ready' | 'error'>(initialEvents ? 'ready' : 'loading');
 
   const [publications, setPublications] = useState<any[]>(() => (initialPublications ?? []).map((publication, index) => ({
     ...publication,
@@ -330,7 +338,7 @@ export default function HomePageClient({
       .catch(() => setOutletsState('error'));
 
     // D. Clusters from Admin
-    fetch('/api/clusters', { cache: 'no-store' })
+    if (!initialClusters) fetch('/api/clusters', { cache: 'no-store' })
       .then((r) => {
         if (!r.ok) throw new Error('Cluster directory unavailable');
         return r.json();
@@ -347,7 +355,7 @@ export default function HomePageClient({
       .catch(() => setClustersState('error'));
 
     // E. Honours & Masters from Admin (mapped accurately to prevent blank badges and duplicate Taktsang photos)
-    fetch('/api/honours', { cache: 'no-store' })
+    if (!initialMasters) fetch('/api/honours', { cache: 'no-store' })
       .then((r) => {
         if (!r.ok) throw new Error('Honours directory unavailable');
         return r.json();
@@ -424,7 +432,7 @@ export default function HomePageClient({
       .catch(() => setNewsState('error'));
 
     // H. Upcoming events come only from saved records with an explicit future start date.
-    fetch('/api/events', { cache: 'no-store' })
+    if (!initialEvents) fetch('/api/events', { cache: 'no-store' })
       .then(async (r) => {
         const data = await r.json();
         if (!r.ok || data?.success === false) throw new Error('Events unavailable');
@@ -486,7 +494,7 @@ export default function HomePageClient({
       .catch(() => setCraftsState('error'));
 
     // K. Support Pillars from Admin
-    fetch('/api/support-pillars', { cache: 'no-store' })
+    if (!initialSupportPillars) fetch('/api/support-pillars', { cache: 'no-store' })
       .then((r) => {
         if (!r.ok) throw new Error('Support information unavailable');
         return r.json();

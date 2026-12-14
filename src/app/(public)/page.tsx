@@ -7,6 +7,12 @@ import { resolveCraftPhoto } from '@/lib/craft-photo-fallbacks';
 import { unpackPublicOutlet } from '@/lib/public-outlets';
 import { normalizeProductImages } from '@/lib/product-image-fallbacks';
 import { PUBLIC_PRODUCT_CARD_MAKER_SELECT, toPublicProductCardMaker } from '@/lib/public-product-maker';
+import { unpackPublicCluster } from '@/lib/public-clusters';
+import { resolvedHonourSlug } from '@/lib/honour-slugs';
+import { awardTypeLabel } from '@/lib/award-types';
+import { awardeePortrait } from '@/lib/awardee-portrait';
+import { eventDateKey, eventIsUpcoming } from '@/lib/event-dates';
+import { removeRepeatedLead } from '@/lib/display-copy';
 import HomePageClient from './HomePageClient';
 
 export const dynamic = 'force-dynamic';
@@ -213,6 +219,62 @@ export default async function HomePage() {
       image_path: normalizeProductImages(product.code, product.craftKey, product.images).imageUrl,
     }));
   }).catch(() => null);
+  const clustersQuery = prisma.clusterRecord.findMany({
+    orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+    take: 3,
+  }).then(clusters => clusters.map(unpackPublicCluster).map(cluster => ({
+    ...cluster,
+    image_path: cluster.imageUrl || '/assets/photos/image-unavailable.svg',
+    meta: Number(cluster.members) > 0 ? `${cluster.members} members` : '',
+  }))).catch(() => null);
+  const mastersQuery = prisma.honourRecord.findMany({
+    where: { isActive: true, showHome: true },
+    orderBy: [{ sortOrder: 'asc' }, { yearAwarded: 'desc' }, { name: 'asc' }],
+  }).then(masters => masters
+    .filter(master => master.name?.trim() && !/^(name to confirm|to be confirmed|undefined|null)$/i.test(master.name.trim()))
+    .slice(0, 6)
+    .map(master => ({
+      name: master.name.trim(),
+      slug: resolvedHonourSlug(master),
+      honour: awardTypeLabel(master.awardType),
+      meta: [master.craft, master.dzongkhag, master.practisingSince ? `Practising since ${master.practisingSince}` : null, master.yearAwarded ? `Awarded ${master.yearAwarded}` : null].filter(Boolean).join(' · '),
+      note: master.citation || '',
+      image_path: awardeePortrait(master.portraitUrl),
+      slot: `photo — ${master.name}`,
+    }))).catch(() => null);
+  const eventsQuery = prisma.eventRecord.findMany({
+    where: { isActive: true },
+    orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+    select: { id: true, key: true, title: true, startDate: true, endDate: true, dateDisplay: true, location: true, venue: true, schedule: true },
+  }).then(events => events
+    .filter(event => eventDateKey(event.startDate) && eventIsUpcoming(event) && event.title?.trim())
+    .sort((left, right) => String(eventDateKey(left.startDate)).localeCompare(String(eventDateKey(right.startDate))))
+    .slice(0, 3)
+    .map(event => {
+      const dayKey = eventDateKey(event.startDate)!;
+      return {
+        day: dayKey.slice(8, 10),
+        mon: new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'Asia/Thimphu' }).format(new Date(`${dayKey}T12:00:00+06:00`)).toUpperCase(),
+        title: event.title,
+        place: event.location || event.venue || '',
+        time: event.schedule && typeof event.schedule === 'object' && !Array.isArray(event.schedule) ? String((event.schedule as Record<string, unknown>).time || '') : '',
+        url: `/events/${event.key || event.id}`,
+      };
+    })).catch(() => null);
+  const supportQuery = prisma.supportPillar.findMany({
+    where: { isActive: true },
+    orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+  }).then(pillars => pillars.map(pillar => {
+    const description = pillar.description || '';
+    const line = description ? `${description.split('.')[0]}.` : '';
+    return {
+      key: pillar.key,
+      letter: pillar.key === 'grassroots' ? 'leaf' : '',
+      title: pillar.title,
+      line,
+      body: removeRepeatedLead(line, description),
+    };
+  })).catch(() => null);
   const [settingResult, slidesResult, outletCountResult] = await Promise.allSettled([
     prisma.siteSetting.findUnique({ where: { id: 'default' } }),
     prisma.heroSlide.findMany({
@@ -255,6 +317,14 @@ export default async function HomePage() {
     date: article.date,
     image_path: article.image_path || (index === 2 ? initialSettings.homeNewsThirdImage : '') || '',
   })) ?? null;
+  const initialOutlets = (await outletsQuery)?.map(outlet => ({
+    ...outlet,
+    image_path: initialSettings.outletCardImageOverrides?.[outlet.key] || outlet.imageUrl || '/assets/photos/image-unavailable.svg',
+  })) ?? null;
+  const initialClusters = (await clustersQuery)?.map(cluster => ({
+    ...cluster,
+    image_path: initialSettings.clusterCardImageOverrides?.[cluster.key] || cluster.image_path,
+  })) ?? null;
 
   return (
     <HomePageClient
@@ -263,9 +333,13 @@ export default async function HomePage() {
       initialNews={initialNews}
       initialPublications={await publicationsQuery}
       initialCrafts={await craftsQuery}
-      initialOutlets={await outletsQuery}
+      initialOutlets={initialOutlets}
       initialProgrammes={await programmesQuery}
       initialProducts={await productsQuery}
+      initialClusters={initialClusters}
+      initialMasters={await mastersQuery}
+      initialEvents={await eventsQuery}
+      initialSupportPillars={await supportQuery}
       initialSettingsLoaded={initialSettingsLoaded}
       initialHeroSlidesLoaded={initialHeroSlidesLoaded}
     />
