@@ -3,6 +3,7 @@ import { CLIENT_VERBATIM, publishedHeroParagraph, publishedHeroSecondaryText } f
 import { CARD_PAYMENT_UNAVAILABLE_COPY, removeUnavailableCardClaim } from '@/lib/payment-display';
 import { publicNewsArticles } from '@/lib/public-news-articles';
 import { listPublicPublications } from '@/lib/public-publications';
+import { resolveCraftPhoto } from '@/lib/craft-photo-fallbacks';
 import HomePageClient from './HomePageClient';
 
 export const dynamic = 'force-dynamic';
@@ -139,6 +140,14 @@ function homepageSettings(setting: any, publicOutletCount: number | null) {
 }
 
 export default async function HomePage() {
+  const craftsQuery = prisma.craft.findMany({
+    where: { isActive: true },
+    orderBy: { sortOrder: 'asc' },
+    select: { key: true, name: true, english: true, description: true, bannerUrl: true },
+  }).then(crafts => crafts.map(craft => ({
+    ...craft,
+    bannerUrl: resolveCraftPhoto(craft.key, craft.bannerUrl),
+  }))).catch(() => null);
   const publicationsQuery = listPublicPublications(true)
     .then(items => items.slice(0, 4).map(({ id, title, kind, metaDetails, fileUrl }) => ({ id, title, kind, metaDetails, fileUrl })))
     .catch(() => null);
@@ -206,6 +215,7 @@ export default async function HomePage() {
       initialHeroSlides={initialHeroSlides}
       initialNews={initialNews}
       initialPublications={await publicationsQuery}
+      initialCrafts={await craftsQuery}
       initialSettingsLoaded={initialSettingsLoaded}
       initialHeroSlidesLoaded={initialHeroSlidesLoaded}
     />

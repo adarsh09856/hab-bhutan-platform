@@ -10,8 +10,8 @@ export const WITHDRAWN_BUNDLED_DOCUMENTS = new Set([
 export function publicDocumentUrl(value?: string | null): string | null {
   if (!value) return null;
   try {
-    const url = new URL(value, 'https://hab.touratbhutan.info');
-    const local = ['hab.touratbhutan.info', 'localhost', '127.0.0.1'].includes(url.hostname);
+    const url = new URL(value, 'https://handicraftsbhutan.org');
+    const local = ['handicraftsbhutan.org', 'hab.touratbhutan.info', 'localhost', '127.0.0.1'].includes(url.hostname);
     if (local && WITHDRAWN_BUNDLED_DOCUMENTS.has(decodeURIComponent(url.pathname))) return null;
   } catch { return null; }
   return value;

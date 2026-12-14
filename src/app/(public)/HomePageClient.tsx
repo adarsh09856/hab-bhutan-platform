@@ -54,11 +54,13 @@ export default function HomePageClient({
   initialHeroSlides = [],
   initialNews = null,
   initialPublications = null,
+  initialCrafts = null,
   initialSettingsLoaded = false,
   initialHeroSlidesLoaded = false,
 }: {
   initialSettings?: Record<string, any>;
   initialHeroSlides?: HeroSlide[];
+  initialCrafts?: Array<{ key: string; name: string; english: string; description: string; bannerUrl: string | null }> | null;
   initialPublications?: Array<{ id: string; title: string; kind: string; metaDetails: string; fileUrl: string | null }> | null;
   initialNews?: Array<{ id: string; slug: string; title: string; kind: string; blurb: string; date: string; image_path: string }> | null;
   initialSettingsLoaded?: boolean;
@@ -175,8 +177,8 @@ export default function HomePageClient({
   const [supportPillars, setSupportPillars] = useState<any[]>([]);
   const [supportPillarsState, setSupportPillarsState] = useState<'loading' | 'ready' | 'error'>('loading');
 
-  const [craftsList, setCraftsList] = useState<any[]>([]);
-  const [craftsState, setCraftsState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [craftsList, setCraftsList] = useState<any[]>(initialCrafts ?? []);
+  const [craftsState, setCraftsState] = useState<'loading' | 'ready' | 'error'>(initialCrafts ? 'ready' : 'loading');
 
   const [programmes, setProgrammes] = useState<any[]>([]);
   const [programmesState, setProgrammesState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -465,7 +467,7 @@ export default function HomePageClient({
     if (!initialPublications) loadPublications();
 
     // J. Crafts from Admin
-    fetch('/api/crafts', { cache: 'no-store' })
+    if (!initialCrafts) fetch('/api/crafts', { cache: 'no-store' })
       .then((r) => {
         if (!r.ok) throw new Error('Craft catalogue unavailable');
         return r.json();
@@ -1082,6 +1084,7 @@ export default function HomePageClient({
                     <span className="craft__num">{num} / 13</span>
                     <img
                       src={craftPhoto}
+                      loading="lazy" decoding="async"
                       alt={craft.image_alt || `${craft.name} — ${craft.english}`}
                       style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     />

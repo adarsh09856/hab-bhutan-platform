@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 const SITE_NAME = 'Handicrafts Association of Bhutan';
-const SITE_URL = 'https://hab.touratbhutan.info';
+const SITE_URL = 'https://handicraftsbhutan.org';
 
 export function publicPageMetadata(
   pathname: string,

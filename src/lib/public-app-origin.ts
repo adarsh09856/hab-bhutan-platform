@@ -1,4 +1,4 @@
-const CANONICAL_HAB_ORIGIN = 'https://hab.touratbhutan.info';
+const CANONICAL_HAB_ORIGIN = 'https://handicraftsbhutan.org';
 
 /**
  * Resolve the origin used in links sent by HAB emails. Production links always
