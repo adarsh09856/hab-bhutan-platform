@@ -155,48 +155,37 @@ export default async function HomePage() {
     where: { isPublished: true },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   }).then(articles => publicNewsArticles(articles).slice(0, 4)).catch(() => null);
-  let initialSettings: Partial<ReturnType<typeof homepageSettings>> = {};
-  let initialSetting: any = null;
-  let initialHeroSlides: Array<{ id: string; imageUrl: string; caption: string; altText?: string; linkUrl?: string | null }> = [];
-  let initialSettingsLoaded = false;
-  let initialHeroSlidesLoaded = false;
-
-  try {
-    initialSetting = await prisma.siteSetting.findUnique({ where: { id: 'default' } });
-    // Treat homepage settings independently from hero media. A slide-query
-    // failure must not make the client replace server-rendered copy later.
-    initialSettingsLoaded = true;
-  } catch (error) {
-    console.error('Could not preload homepage settings:', error);
-  }
-
-  try {
-    const slides = await prisma.heroSlide.findMany({
+  const [settingResult, slidesResult, outletCountResult] = await Promise.allSettled([
+    prisma.siteSetting.findUnique({ where: { id: 'default' } }),
+    prisma.heroSlide.findMany({
       where: { isActive: true },
       orderBy: { sortOrder: 'asc' },
       select: { id: true, imageUrl: true, caption: true, altText: true, linkUrl: true },
-    });
-    initialHeroSlides = slides.map((slide) => ({
-      ...slide,
-      imageUrl: slide.imageUrl && !/placeholder/i.test(slide.imageUrl)
-        ? slide.imageUrl
-        : '/assets/photos/image-unavailable.svg',
-      caption: slide.caption || '',
-      altText: slide.altText || '',
-    }));
-    initialHeroSlidesLoaded = true;
-  } catch (error) {
-    console.error('Could not preload homepage slides:', error);
+    }),
+    prisma.outletRecord.count(),
+  ]);
+  const initialSettings = homepageSettings(
+    settingResult.status === 'fulfilled' ? settingResult.value : null,
+    outletCountResult.status === 'fulfilled' ? outletCountResult.value : null,
+  );
+  const initialSettingsLoaded = settingResult.status === 'fulfilled';
+  const initialHeroSlidesLoaded = slidesResult.status === 'fulfilled';
+
+  if (settingResult.status === 'rejected') {
+    console.error('Could not preload homepage settings:', settingResult.reason);
+  }
+  if (slidesResult.status === 'rejected') {
+    console.error('Could not preload homepage slides:', slidesResult.reason);
   }
 
-  // Count the physical outlet records that the homepage directory now opens.
-  try {
-    const publicOutletCount = await prisma.outletRecord.count();
-    initialSettings = homepageSettings(initialSetting, publicOutletCount);
-  } catch {
-    // Leave the count blank if its authoritative data source is unavailable.
-    initialSettings = homepageSettings(initialSetting, null);
-  }
+  const initialHeroSlides = slidesResult.status === 'fulfilled' ? slidesResult.value.map(slide => ({
+    ...slide,
+    imageUrl: slide.imageUrl && !/placeholder/i.test(slide.imageUrl)
+      ? slide.imageUrl
+      : '/assets/photos/image-unavailable.svg',
+    caption: slide.caption || '',
+    altText: slide.altText || '',
+  })) : [];
 
   const latestNews = await newsQuery;
   const initialNews = latestNews?.map((article, index) => ({
