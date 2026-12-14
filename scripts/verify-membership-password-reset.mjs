@@ -204,6 +204,16 @@ try {
   memberUser = await prisma.user.findUnique({ where: { id: memberUser.id } });
   assert(memberUser?.mustChangePassword === false && !memberUser?.resetTokenHash, 'Password setup did not clear the forced-reset state and one-time token.');
   assert(bcrypt.compareSync('NewTestPassword9', memberUser.passwordHash), 'Password setup did not save the selected password.');
+  const signedIn = await request('/api/auth/login', null, {
+    method: 'POST',
+    body: JSON.stringify({ email: memberUser.email, password: 'NewTestPassword9', targetPortal: 'member' }),
+  });
+  assert(signedIn.response.status === 200 && signedIn.body.success, `Member could not sign in after setting the password: ${signedIn.body.error || signedIn.response.status}.`);
+  const loginCookie = signedIn.response.headers.get('set-cookie') || '';
+  const loginSession = loginCookie.match(/(?:^|[;,]\s*)hab_session=([^;]+)/)?.[1];
+  assert(loginSession, 'Member sign-in did not issue a session cookie.');
+  const signedInProducts = await request('/api/member/products', loginSession);
+  assert(signedInProducts.response.ok, `Signed-in member could not access the member portal (HTTP ${signedInProducts.response.status}).`);
   const memberSessionToken = await createToken(memberUser, memberRole);
   const productSubmission = await request('/api/member/products', memberSessionToken, {
     method: 'POST',
@@ -252,7 +262,7 @@ try {
   const forcedPasswordAccess = await request('/api/member/products', forcedPasswordSession);
   assert(forcedPasswordAccess.response.status === 401, `A forced-password session accessed the member API (HTTP ${forcedPasswordAccess.response.status}).`);
 
-  console.log('PASS: matching trader search returns only the matching published trader; the one-time password setup link loads, sets the password, expires on use, and revokes the old session; member product submission creates a pending-review record and rejects invalid prices; Admin reset stores a hashed expiring token, returns no password or bearer token, revokes old sessions, and blocks forced-password sessions. Temporary test records are removed in cleanup.');
+  console.log('PASS: matching trader search returns only the matching published trader; the one-time password setup link loads, sets the password, signs the member in, grants member portal access, expires on use, and revokes the old session; member product submission creates a pending-review record and rejects invalid prices; Admin reset stores a hashed expiring token, returns no password or bearer token, revokes old sessions, and blocks forced-password sessions. Temporary test records are removed in cleanup.');
 } catch (error) {
   console.error(`FAIL: ${error?.message || error}`);
   process.exitCode = 1;
