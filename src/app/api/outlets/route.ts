@@ -1,26 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { outletImages } from '@/lib/reference-images';
-import { cleanOutletGalleryMarker, displayOutletGallery, hasOutletGalleryMarker, readOutletGallery } from '@/lib/outlet-gallery';
+import { unpackPublicOutlet } from '@/lib/public-outlets';
 
 export const dynamic = 'force-dynamic';
-
-function unpackOutlet(outlet: any) {
-  if (!outlet) return outlet;
-  let note = outlet.note || '';
-  let imageUrl = outlet.imageUrl || null;
-  const match = note.match(/<!--\s*HAB_IMAGE:\s*(.*?)\s*-->/);
-  if (match) {
-    imageUrl = match[1].trim();
-    note = note.replace(/<!--\s*HAB_IMAGE:\s*[\s\S]*?-->/g, '').trim();
-  }
-  return {
-    ...outlet,
-    note: cleanOutletGalleryMarker(note) || null,
-    imageUrl: imageUrl || outletImages[outlet.key] || null,
-    galleryImages: displayOutletGallery(outlet.key, readOutletGallery(outlet.note), hasOutletGalleryMarker(outlet.note)),
-  };
-}
 
 export async function GET(req: NextRequest) {
   try {
@@ -32,7 +14,7 @@ export async function GET(req: NextRequest) {
         where: { key },
       });
       if (outlet) {
-        return NextResponse.json({ success: true, outlet: unpackOutlet(outlet) });
+        return NextResponse.json({ success: true, outlet: unpackPublicOutlet(outlet) });
       }
       return NextResponse.json({ success: true, outlet: null });
     }
@@ -42,7 +24,7 @@ export async function GET(req: NextRequest) {
     });
 
     const shouldShuffle = searchParams.get('shuffle') !== 'false';
-    let rawList = outlets.map(unpackOutlet);
+    let rawList = outlets.map(unpackPublicOutlet);
 
     if (shouldShuffle && rawList.length > 1) {
       const featured = rawList.filter((o: any) => o.isFeatured);

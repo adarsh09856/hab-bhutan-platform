@@ -4,6 +4,7 @@ import { CARD_PAYMENT_UNAVAILABLE_COPY, removeUnavailableCardClaim } from '@/lib
 import { publicNewsArticles } from '@/lib/public-news-articles';
 import { listPublicPublications } from '@/lib/public-publications';
 import { resolveCraftPhoto } from '@/lib/craft-photo-fallbacks';
+import { unpackPublicOutlet } from '@/lib/public-outlets';
 import HomePageClient from './HomePageClient';
 
 export const dynamic = 'force-dynamic';
@@ -155,6 +156,19 @@ export default async function HomePage() {
     where: { isPublished: true },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   }).then(articles => publicNewsArticles(articles).slice(0, 4)).catch(() => null);
+  const outletsQuery = prisma.outletRecord.findMany({
+    orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+  }).then(outlets => outlets.map(unpackPublicOutlet)).catch(() => null);
+  const programmesQuery = prisma.programmePillar.findMany({
+    where: { isActive: true },
+    orderBy: { sortOrder: 'asc' },
+    take: 3,
+  }).then(pillars => pillars.map(p => ({
+    ref: p.ref || 'a',
+    title: p.title,
+    description: p.description,
+    url: `/programmes/${p.ref || 'a'}`,
+  }))).catch(() => null);
   const [settingResult, slidesResult, outletCountResult] = await Promise.allSettled([
     prisma.siteSetting.findUnique({ where: { id: 'default' } }),
     prisma.heroSlide.findMany({
@@ -205,6 +219,8 @@ export default async function HomePage() {
       initialNews={initialNews}
       initialPublications={await publicationsQuery}
       initialCrafts={await craftsQuery}
+      initialOutlets={await outletsQuery}
+      initialProgrammes={await programmesQuery}
       initialSettingsLoaded={initialSettingsLoaded}
       initialHeroSlidesLoaded={initialHeroSlidesLoaded}
     />

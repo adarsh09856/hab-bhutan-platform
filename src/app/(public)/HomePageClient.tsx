@@ -55,12 +55,16 @@ export default function HomePageClient({
   initialNews = null,
   initialPublications = null,
   initialCrafts = null,
+  initialOutlets = null,
+  initialProgrammes = null,
   initialSettingsLoaded = false,
   initialHeroSlidesLoaded = false,
 }: {
   initialSettings?: Record<string, any>;
   initialHeroSlides?: HeroSlide[];
   initialCrafts?: Array<{ key: string; name: string; english: string; description: string; bannerUrl: string | null }> | null;
+  initialOutlets?: any[] | null;
+  initialProgrammes?: any[] | null;
   initialPublications?: Array<{ id: string; title: string; kind: string; metaDetails: string; fileUrl: string | null }> | null;
   initialNews?: Array<{ id: string; slug: string; title: string; kind: string; blurb: string; date: string; image_path: string }> | null;
   initialSettingsLoaded?: boolean;
@@ -143,11 +147,11 @@ export default function HomePageClient({
   const [allProductsPool, setAllProductsPool] = useState<any[]>([]);
   const [productOffset, setProductOffset] = useState(0);
 
-  const [allOutletsPool, setAllOutletsPool] = useState<any[]>([]);
-  const [punakhaOutlet, setPunakhaOutlet] = useState<any>(null);
+  const [allOutletsPool, setAllOutletsPool] = useState<any[]>(initialOutlets ?? []);
+  const [punakhaOutlet, setPunakhaOutlet] = useState<any>(initialOutlets?.find(outlet => outlet.key === 'punakha-market') ?? null);
   const [outletOffset, setOutletOffset] = useState(0);
 
-  const [outletsState, setOutletsState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [outletsState, setOutletsState] = useState<'loading' | 'ready' | 'error'>(initialOutlets ? 'ready' : 'loading');
   const [clusters, setClusters] = useState<any[]>([]);
   const [clustersState, setClustersState] = useState<'loading' | 'ready' | 'error'>('loading');
 
@@ -180,8 +184,8 @@ export default function HomePageClient({
   const [craftsList, setCraftsList] = useState<any[]>(initialCrafts ?? []);
   const [craftsState, setCraftsState] = useState<'loading' | 'ready' | 'error'>(initialCrafts ? 'ready' : 'loading');
 
-  const [programmes, setProgrammes] = useState<any[]>([]);
-  const [programmesState, setProgrammesState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [programmes, setProgrammes] = useState<any[]>(initialProgrammes ?? []);
+  const [programmesState, setProgrammesState] = useState<'loading' | 'ready' | 'error'>(initialProgrammes ? 'ready' : 'loading');
 
   const [news, setNews] = useState<any[]>(initialNews ?? []);
   const [newsState, setNewsState] = useState<'loading' | 'ready' | 'error'>(initialNews ? 'ready' : 'loading');
@@ -305,7 +309,7 @@ export default function HomePageClient({
       .catch(() => setProductsState('error'));
 
     // Outlets from Admin for continuous 5-second dynamic rotation
-    fetch('/api/outlets?shuffle=false', { cache: 'no-store' })
+    if (!initialOutlets) fetch('/api/outlets?shuffle=false', { cache: 'no-store' })
       .then((r) => {
         if (!r.ok) throw new Error('Outlet directory unavailable');
         return r.json();
@@ -374,7 +378,7 @@ export default function HomePageClient({
       });
 
     // F. Programmes from Admin (ONLY 1 row = 3 cards)
-    fetch('/api/programmes', { cache: 'no-store' })
+    if (!initialProgrammes) fetch('/api/programmes', { cache: 'no-store' })
       .then((r) => {
         if (!r.ok) throw new Error('Programmes unavailable');
         return r.json();
